@@ -93,12 +93,12 @@ const itemVendaSchema = z
 export const vendaSchema = z
   .object({
     itens: z.array(itemVendaSchema).min(1, "Adicione pelo menos um item"),
-    descontoCentavos: z.number().int().min(0).optional(),
+    descontoCentavos: z.number().int().min(0).nullish(),
     formaPagamento: z.enum(["pix", "dinheiro", "debito", "credito", "outros"], {
       error: "Escolha a forma de pagamento",
     }),
     taxaRepassada: z.boolean(),
-    taxaCentesimos: z.number().int().max(10_000, "A taxa máxima é 100%").optional(),
+    taxaCentesimos: z.number().int().max(10_000, "A taxa máxima é 100%").nullish(),
     data,
     cliente: opcional,
   })
@@ -114,7 +114,7 @@ export const vendaSchema = z
     if (
       usaMaquininha(venda.formaPagamento) &&
       !venda.taxaRepassada &&
-      venda.taxaCentesimos === undefined
+      venda.taxaCentesimos == null
     ) {
       ctx.addIssue({
         code: "custom",

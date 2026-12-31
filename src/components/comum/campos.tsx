@@ -57,13 +57,14 @@ export function Campo({
 }
 
 type PropsNumero = Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
-  value: number | undefined;
-  onChange: (valor: number | undefined) => void;
+  value: number | null | undefined;
+  /** Campo vazio é null: com undefined, o React Hook Form volta ao valor padrão. */
+  onChange: (valor: number | null) => void;
 };
 
 function lerDigitos(texto: string) {
   const digitos = texto.replace(/\D/g, "").slice(0, 11);
-  return digitos ? Number(digitos) : undefined;
+  return digitos ? Number(digitos) : null;
 }
 
 /** Os dígitos entram pela direita, como nas maquininhas: 1, 12, 123 vira 0,01, 0,12, 1,23. */
@@ -75,6 +76,7 @@ export function InputDecimal({
   className,
   ...props
 }: PropsNumero & { prefixo?: string; sufixo?: string }) {
+  const texto = value == null ? "" : formatarDecimal(value);
   return (
     <div className="relative">
       {prefixo && (
@@ -88,8 +90,12 @@ export function InputDecimal({
         autoComplete="off"
         placeholder="0,00"
         className={cn("tabular-nums", prefixo && "pl-9", sufixo && "pr-8", className)}
-        value={value === undefined ? "" : formatarDecimal(value)}
-        onChange={(e) => onChange(lerDigitos(e.target.value))}
+        value={texto}
+        onChange={(e) => {
+          // Apagar a partir de "0,00" esvazia o campo.
+          const esvaziou = value === 0 && e.target.value.length < texto.length;
+          onChange(esvaziou ? null : lerDigitos(e.target.value));
+        }}
       />
       {sufixo && (
         <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">

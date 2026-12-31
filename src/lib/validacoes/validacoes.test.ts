@@ -28,4 +28,8 @@ it("valida desconto, estoque e taxa da venda", () => {
   expect(caminhos({ formaPagamento: "credito", taxaRepassada: true })).toBeUndefined();
   expect(caminhos({ itens: [{ ...item, origem: "catalogo", estoqueDisponivel: 1, quantidade: 2 }] })).toEqual(["itens.0.quantidade"]);
   expect(caminhos({ itens: [] })).toEqual(["itens"]);
+  // null é o valor de um campo numérico apagado
+  expect(caminhos({ descontoCentavos: null, taxaCentesimos: null })).toBeUndefined();
+  expect(caminhos({ formaPagamento: "debito", taxaCentesimos: null })).toEqual(["taxaCentesimos"]);
+  expect(caminhos({ itens: [{ ...item, quantidade: null }] })).toEqual(["itens.0.quantidade"]);
 });
