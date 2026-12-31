@@ -19,9 +19,10 @@ import { montarRelatorio } from "@/lib/calculos/relatorio";
 import { listarCategorias, listarDespesas, listarVendas } from "@/lib/dados";
 import { hoje, periodoPredefinido, type Periodo, type TipoPeriodo } from "@/lib/datas";
 import { FORMAS_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/formatos";
+import type { TipoRelatorio } from "@/lib/pdf/relatorio";
 import type { FormaPagamento } from "@/types";
+import { BotaoPdf } from "./botao-pdf";
 
-type TipoRelatorio = "completo" | "vendas" | "despesas";
 const TODAS = "todas";
 
 const consultar = async () => {
@@ -187,10 +188,19 @@ export function TelaRelatorios() {
         <Carregando />
       ) : (
         <div className="space-y-5">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Período: {formatarData(periodo.inicio)}
-            {periodo.inicio !== periodo.fim && ` a ${formatarData(periodo.fim)}`}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              Período: {formatarData(periodo.inicio)}
+              {periodo.inicio !== periodo.fim && ` a ${formatarData(periodo.fim)}`}
+            </p>
+            <BotaoPdf
+              tipo={tipo}
+              relatorio={r}
+              periodo={periodo}
+              categoria={dados.categorias.find((c) => c.id === categoriaId)?.nome}
+              formaPagamento={forma}
+            />
+          </div>
           {tipo === "completo" && r.filtroDeVendaAtivo && (
             <p className="flex gap-2 rounded-lg border bg-card p-3 text-sm">
               <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />

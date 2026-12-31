@@ -16,6 +16,7 @@ Não instale nem configure o Supabase na fase 1. Atualize esta seção quando a 
 - **next-themes** para os modos claro e escuro
 - **React Hook Form** e **Zod** para formulários e validação
 - **Recharts** para gráficos
+- **jsPDF** e **jspdf-autotable** para PDFs, carregados só quando usados
 - **date-fns** com locale `ptBR` para datas
 - **Vitest** para testar as regras de cálculo
 - **npm** como gerenciador de pacotes
@@ -37,6 +38,7 @@ src/
     calculos/  # lucro, taxas e totais: funções puras e testadas
     dados/     # único ponto de acesso a dados
     mocks/     # dados de teste
+    pdf/       # comprovante e relatórios em PDF
     validacoes/ # schemas Zod
   types/
 ```
@@ -103,11 +105,18 @@ O lucro da venda em R$ e em % aparece no formulário e é atualizado enquanto o 
 
 Vendas registradas **podem ser canceladas, nunca editadas**. Não crie tela nem função de edição de venda.
 
+### Comprovante de venda
+- Botão na listagem de vendas, com prévia e opções de compartilhar, baixar PDF e imprimir.
+- Contém logotipo, dados da empresa, itens, desconto, total, forma de pagamento e cliente.
+- É entregue ao cliente: **nunca mostra custo, taxa da maquininha ou lucro**. Informa que não substitui a nota fiscal.
+- Vendas canceladas não têm comprovante.
+
 ### Relatórios
 - **Tipos:** somente vendas, somente despesas e completo (vendas, despesas e totalizador)
 - **Período:** hoje, últimos 7 dias, mês atual e personalizado. O personalizado exibe data inicial, data final e, abaixo, o botão **FILTRAR**.
 - **Outros filtros:** categoria e forma de pagamento. Ambos se aplicam só às vendas.
 - **Conteúdo:** quantidade de vendas, total de vendas, total de despesas, lucro/prejuízo, listagem das vendas e despesas do período e gráfico. Nos relatórios de um só tipo, mostre apenas o que se aplica a ele.
+- **PDF:** o botão "Gerar PDF" baixa o relatório com o tipo, o período e os filtros da tela.
 
 ### Perfil
 Dados cadastrais da empresa e troca do logotipo.

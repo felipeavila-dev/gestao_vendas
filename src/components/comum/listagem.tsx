@@ -15,7 +15,7 @@ export interface Coluna<T> {
 
 const POR_PAGINA = 20;
 
-/** Tabela em telas médias e grandes; cards no celular. */
+/** Tabela em telas grandes; cards no celular e no tablet. */
 export function Listagem<T extends { id: string }>({
   itens,
   colunas,
@@ -29,14 +29,14 @@ export function Listagem<T extends { id: string }>({
   const visiveis = itens.slice(0, limite);
   return (
     <>
-      <ul className="space-y-2.5 md:hidden">
+      <ul className="space-y-2.5 lg:hidden">
         {visiveis.map((item) => (
           <li key={item.id} className="rounded-xl border bg-card p-3.5 text-sm">
             {cartao(item)}
           </li>
         ))}
       </ul>
-      <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
+      <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
         <Table>
           <TableHeader>
             <TableRow>

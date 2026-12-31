@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptText } from "lucide-react";
 import { useState } from "react";
 
 import { Confirmacao } from "@/components/comum/confirmacao";
@@ -14,6 +15,7 @@ import { cancelarVenda } from "@/lib/dados";
 import { formatarData, formatarDecimal, formatarMoeda, formatarPercentual, rotuloPagamento } from "@/lib/formatos";
 import { cn } from "@/lib/utils";
 import type { Venda } from "@/types";
+import { DialogoComprovante } from "./dialogo-comprovante";
 
 const resumoItens = ({ itens }: Venda) =>
   itens.length === 1
@@ -22,16 +24,33 @@ const resumoItens = ({ itens }: Venda) =>
 
 const Cancelada = () => <Badge variant="secondary">Cancelada</Badge>;
 
-/** Lista de vendas com detalhes e cancelamento. */
+/** Lista de vendas com detalhes, comprovante e cancelamento. */
 export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
   const [abertaId, setAbertaId] = useState<string>();
   const [cancelando, setCancelando] = useState<Venda>();
+  const [comprovante, setComprovante] = useState<Venda>();
   const aberta = linhas.find((l) => l.venda.id === abertaId)?.venda;
   const itens = linhas.map((l) => ({ ...l, id: l.venda.id }));
-  const detalhes = (v: Venda) => (
-    <Button variant="outline" size="sm" className="h-9 md:h-8" aria-label={`Ver venda ${v.numero}`} onClick={() => setAbertaId(v.id)}>
-      Ver
-    </Button>
+  const acoes = (v: Venda) => (
+    <div className="flex shrink-0 justify-end gap-2">
+      {v.status !== "cancelada" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 md:h-8"
+          title="Comprovante"
+          aria-label={`Comprovante da venda ${v.numero}`}
+          onClick={() => setComprovante(v)}
+        >
+          <ReceiptText />
+          {/* Entre lg e xl a tabela é estreita: só o ícone. */}
+          <span className="lg:max-xl:hidden">Comprovante</span>
+        </Button>
+      )}
+      <Button variant="outline" size="sm" className="h-9 md:h-8" aria-label={`Ver venda ${v.numero}`} onClick={() => setAbertaId(v.id)}>
+        Ver
+      </Button>
+    </div>
   );
   const lucro = ({ venda, valores }: LinhaVenda) =>
     venda.status === "cancelada" ? <Cancelada /> : <ValorLucro centavos={valores.lucro} />;
@@ -62,7 +81,7 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
           { titulo: "Pagamento", celula: (l) => rotuloPagamento(l.venda.formaPagamento) },
           { titulo: "Total", direita: true, celula: total },
           { titulo: "Lucro", direita: true, celula: lucro },
-          { titulo: "Detalhes", direita: true, celula: (l) => detalhes(l.venda) },
+          { titulo: "Ações", direita: true, celula: (l) => acoes(l.venda) },
         ]}
         cartao={(l) => (
           <>
@@ -70,15 +89,17 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
               <p className="min-w-0 break-words">{resumoItens(l.venda)}</p>
               <p className="whitespace-nowrap">{total(l)}</p>
             </div>
-            <div className="mt-1 flex items-end justify-between gap-3">
+            <div className="mt-1">
               <div className="min-w-0 text-xs text-muted-foreground">
                 <p>
                   {formatarData(l.venda.data)} · {rotuloPagamento(l.venda.formaPagamento)}
                 </p>
                 {l.venda.cliente && <p className="truncate">{l.venda.cliente}</p>}
-                <div className="mt-1.5 text-sm">{lucro(l)}</div>
               </div>
-              {detalhes(l.venda)}
+              <div className="mt-2 flex items-center justify-between gap-2">
+                {lucro(l)}
+                {acoes(l.venda)}
+              </div>
             </div>
           </>
         )}
@@ -88,6 +109,7 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
           {aberta && <DetalheVenda venda={aberta} aoCancelar={() => setCancelando(aberta)} />}
         </DialogContent>
       </Dialog>
+      <DialogoComprovante venda={comprovante} aoFechar={() => setComprovante(undefined)} />
       <Confirmacao
         aberto={Boolean(cancelando)}
         aoFechar={() => setCancelando(undefined)}
