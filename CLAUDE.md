@@ -167,4 +167,19 @@ Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 
 
 ## Verificação
 
-Antes de concluir uma tarefa, rode lint, checagem de tipos, testes e build. Em mudanças visuais, confira também em largura de celular e de desktop, nos modos claro e escuro. Registre aqui os comandos quando o projeto for criado.
+Antes de concluir uma tarefa, rode lint, checagem de tipos, testes e build. Em mudanças visuais, confira também em largura de celular e de desktop, nos modos claro e escuro.
+
+```
+npm run dev        # http://localhost:3000
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+## Notas da fase 1
+
+- Os dados de teste ficam no `localStorage` do navegador. Perfil > "Restaurar dados de teste" volta ao estado inicial.
+- `lib/dados/armazenamento.ts` é o que o Supabase substitui na fase 2. Depois de gravar, a camada de dados avisa as telas, que se atualizam pelo hook `useConsulta`.
+- Não leia a data atual durante a renderização: as páginas são geradas no build e a data ficaria congelada. Leia ao carregar os dados.
+- O Next.js instalado pode diferir do que você conhece. Siga o `AGENTS.md`.
