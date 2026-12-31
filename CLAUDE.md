@@ -1,0 +1,170 @@
+# Gestão de Vendas
+
+Sistema web para pequenas empresas gerenciarem compra e venda de produtos, estoque e despesas. O primeiro uso é em comércio de tecnologia (notebooks, computadores, consoles), mas o sistema deve servir a qualquer comércio: não fixe no código termos, categorias ou campos específicos de tecnologia.
+
+## Fase atual: 1 (interface com dados de teste)
+
+1. **Interface (atual):** todas as telas navegáveis e responsivas, com dados de teste. Sem banco e sem autenticação real.
+2. **Banco de dados:** só começa depois que o usuário validar a interface.
+
+Não instale nem configure o Supabase na fase 1. Atualize esta seção quando a fase mudar.
+
+## Tecnologias
+
+- **Next.js** (App Router) com **TypeScript** em modo `strict`
+- **Tailwind CSS** e **shadcn/ui** para a interface; **lucide-react** para ícones
+- **next-themes** para os modos claro e escuro
+- **React Hook Form** e **Zod** para formulários e validação
+- **Recharts** para gráficos
+- **date-fns** com locale `ptBR` para datas
+- **Vitest** para testar as regras de cálculo
+- **npm** como gerenciador de pacotes
+- **Fase 2: Supabase** (PostgreSQL, Auth e Storage). Os dados são relacionais e os relatórios dependem de agregações, o que favorece o PostgreSQL. O Supabase também cobre login e armazenamento de imagens, sem serviços separados.
+
+Use as versões estáveis mais recentes ao criar o projeto.
+
+## Estrutura
+
+```
+src/
+  app/
+    (auth)/login, cadastro, recuperar-senha, redefinir-senha
+    (app)/dashboard, produtos, categorias, despesas, vendas, relatorios, perfil
+  components/
+    ui/        # componentes do shadcn/ui
+    ...        # componentes próprios, agrupados por funcionalidade
+  lib/
+    calculos/  # lucro, taxas e totais: funções puras e testadas
+    dados/     # único ponto de acesso a dados
+    mocks/     # dados de teste
+    validacoes/ # schemas Zod
+  types/
+```
+
+- As telas nunca importam de `mocks/`. Elas usam as funções assíncronas de `lib/dados/`, para que a fase 2 troque apenas essa camada.
+- Os cálculos ficam somente em `lib/calculos/`, nunca dentro de componentes.
+
+## Convenções
+
+- Interface, rotas e termos de domínio em português do Brasil, com acentuação correta nos textos. Identificadores no código sem acento.
+- **Dinheiro:** inteiro em centavos (`precoVendaCentavos`), nunca ponto flutuante. Formate como R$ só na exibição.
+- **Taxa da maquininha:** percentual em centésimos (3,49% = `349`).
+- **Datas:** exibição em `dd/MM/yyyy`, fuso `America/Sao_Paulo`. Data de venda e de despesa são dias, sem horário (`yyyy-MM-dd`).
+- **CNPJ:** aceite o formato numérico e o alfanumérico (12 caracteres alfanuméricos + 2 dígitos verificadores). Guarde como texto, sem máscara, e valide os dígitos verificadores.
+
+## Funcionalidades
+
+Campos são obrigatórios, salvo quando marcados como opcionais.
+
+### Login
+E-mail e senha, com link "Esqueci minha senha".
+
+### Recuperação de senha
+1. O usuário informa o e-mail e recebe um link de redefinição.
+2. Pelo link, define a nova senha e a confirmação.
+
+A mensagem após o envio é a mesma, exista ou não uma conta com aquele e-mail. Na fase 1, o envio é simulado.
+
+### Cadastro da empresa
+Nome da empresa, CNPJ, nome do responsável (opcional), e-mail, logotipo (opcional), senha e confirmação de senha.
+
+### Dashboard
+Dados do mês atual:
+- Total de vendas, lucro/prejuízo e despesas
+- Últimas 5 vendas
+- Gráficos de apoio (ex.: vendas x despesas, vendas por forma de pagamento)
+
+### Produtos
+Nome, número de série (opcional), foto (opcional), descrição (opcional), categoria (opcional), preço de compra, preço de venda e quantidade em estoque (mínimo 1 no cadastro).
+
+### Categorias
+Nome e descrição.
+
+### Despesas
+Nome, descrição, valor e data.
+
+### Vendas
+Uma venda tem um ou mais itens. Dois botões definem a origem de cada item, e a mesma venda pode misturar as duas:
+- **Catálogo:** seleciona um produto cadastrado e preenche os dados dele.
+- **Manual:** o usuário digita todas as informações.
+
+Campos de cada item:
+- Nome, descrição, categoria (opcional), preço de compra e preço de venda
+- Quantidade (padrão 1)
+
+Campos da venda:
+- Desconto em R$, sobre o total da venda
+- Forma de pagamento: Pix, Dinheiro, Débito, Crédito ou Outros
+- Só em Débito ou Crédito: switch "Taxa repassada ao cliente" e campo da taxa da maquininha (%)
+- Data da venda (padrão: hoje)
+- Nome do cliente (opcional)
+
+O lucro da venda em R$ e em % aparece no formulário e é atualizado enquanto o usuário digita.
+
+Vendas registradas **podem ser canceladas, nunca editadas**. Não crie tela nem função de edição de venda.
+
+### Relatórios
+- **Tipos:** somente vendas, somente despesas e completo (vendas, despesas e totalizador)
+- **Período:** hoje, últimos 7 dias, mês atual e personalizado. O personalizado exibe data inicial, data final e, abaixo, o botão **FILTRAR**.
+- **Outros filtros:** categoria e forma de pagamento. Ambos se aplicam só às vendas.
+- **Conteúdo:** quantidade de vendas, total de vendas, total de despesas, lucro/prejuízo, listagem das vendas e despesas do período e gráfico. Nos relatórios de um só tipo, mostre apenas o que se aplica a ele.
+
+### Perfil
+Dados cadastrais da empresa e troca do logotipo.
+
+## Regras de negócio
+
+### Cálculo da venda
+
+```
+subtotal    = soma de (precoVenda × quantidade) dos itens
+totalVenda  = subtotal − desconto
+custo       = soma de (precoCompra × quantidade) dos itens
+valorTaxa   = totalVenda × taxa    (0 se não for Débito/Crédito ou se a taxa for repassada)
+lucro       = totalVenda − custo − valorTaxa
+lucro %     = lucro ÷ custo × 100  (exibir "—" se o custo for 0)
+```
+
+Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 4%. Total R$ 2.500, taxa R$ 100, lucro R$ 400 (20%). Com a taxa repassada, lucro R$ 500 (25%).
+
+- Arredonde `valorTaxa` para o centavo mais próximo.
+- O desconto não pode ser maior que o subtotal.
+- **Lucro/prejuízo do período** = soma do lucro das vendas − soma das despesas.
+
+### Estoque e histórico
+- Item do catálogo baixa o estoque e não pode exceder a quantidade disponível, somando os itens repetidos do mesmo produto na venda. Item manual não altera o estoque.
+- O estoque pode chegar a 0 por vendas. O produto continua cadastrado, mas indisponível para venda.
+- Cada item guarda uma cópia de nome, descrição, categoria e preços; a venda guarda a taxa. Alterar o produto depois não muda vendas passadas.
+
+### Cancelamento de venda
+- Cancela a venda inteira, com confirmação, e não pode ser desfeito.
+- Devolve ao estoque os itens do catálogo.
+- A venda não é excluída: continua nas listagens com o status "Cancelada", mas fica fora de todos os totais, lucros e gráficos.
+
+### Filtros do relatório
+- Com filtro de categoria ou forma de pagamento ativo, o relatório mostra o lucro das vendas, sem descontar despesas, e informa isso na tela.
+- No filtro de categoria, somam-se só os itens da categoria escolhida. Desconto e taxa da venda são rateados entre os itens na proporção do valor de cada um, e a soma das partes deve fechar com o total em centavos.
+
+## Interface
+
+- Visual limpo, agradável e intuitivo para quem não é técnico.
+- **Celular é uso principal, não adaptação:** projete a partir de 360 px, sem rolagem horizontal. Tabelas viram cards em telas pequenas.
+- Navegação por menu lateral no desktop e por barra inferior ou menu recolhível no celular.
+- Toda tela funciona nos modos claro e escuro. Use os tokens de cor do tema, não cores fixas.
+- Lucro e prejuízo se distinguem também por sinal ou ícone, não só pela cor.
+- Trate os estados de carregamento, vazio e erro. Peça confirmação antes de excluir.
+- Use o teclado numérico nos campos de valor e máscara em R$ e CNPJ.
+
+## Fase 2: banco de dados
+
+- Toda tabela de negócio tem `empresa_id`, com Row Level Security ativa: uma empresa nunca acessa dados de outra.
+- Vendas e itens ficam em tabelas separadas (`vendas` e `itens_venda`).
+- Registrar a venda com seus itens e baixar o estoque acontecem na mesma transação (função no PostgreSQL). O mesmo vale para cancelar e devolver o estoque.
+- A recuperação de senha usa o fluxo do Supabase Auth.
+- Senhas ficam só no Supabase Auth. A chave `service_role` nunca vai para o cliente.
+- Valide os dados com Zod também no servidor.
+- Mudanças de esquema são feitas por migrations versionadas.
+
+## Verificação
+
+Antes de concluir uma tarefa, rode lint, checagem de tipos, testes e build. Em mudanças visuais, confira também em largura de celular e de desktop, nos modos claro e escuro. Registre aqui os comandos quando o projeto for criado.
