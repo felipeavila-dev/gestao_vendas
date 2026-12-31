@@ -298,6 +298,10 @@ begin
   if v_desconto > v_subtotal then
     raise exception 'O desconto não pode ser maior que o subtotal.';
   end if;
+  -- O funcionário pode dar no máximo 5% de desconto.
+  if not v_administrador and v_desconto > floor(v_subtotal * 5 / 100) then
+    raise exception 'O desconto máximo é de 5%%.';
+  end if;
   if v_repassada or v_forma not in ('debito', 'credito') then
     v_taxa := 0;
   end if;

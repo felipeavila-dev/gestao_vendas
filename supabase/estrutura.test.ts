@@ -233,9 +233,9 @@ it("quem se cadastra sem empresa fica sem acesso, mesmo alegando pertencer a uma
   await falha(REGISTRAR, [venda([item(null)])], "Entre na sua conta");
 });
 
-it("o funcionário não vê custos nem muda preços do catálogo", async () => {
+it("o funcionário só vende do catálogo, sem ver custos nem mudar preços", async () => {
   const p = await novoProduto(5);
-  const doAdmin = await registrar(venda([item(p, 1, { preco_venda_centavos: 1500 })]));
+  await registrar(venda([item(p, 1, { preco_venda_centavos: 1500 })]));
   await falha(REGISTRAR, [venda([item(null, 1, { preco_compra_centavos: null })])], "Informe o preço de compra");
 
   await entrar(F);
@@ -243,20 +243,25 @@ it("o funcionário não vê custos nem muda preços do catálogo", async () => {
   await falha("select preco_compra_centavos from itens_venda", [], /permission denied/);
   await falha("select id from produtos where preco_compra_centavos > 0", [], /permission denied/);
   expect((await db.query("select * from custos_produtos()")).rows).toEqual([]);
+  await falha(REGISTRAR, [venda([item(null)])], "itens manuais");
+  await falha(REGISTRAR, [venda([item(p), item(null)])], "itens manuais");
   await falha(REGISTRAR, [venda([item(p, 1, { preco_venda_centavos: 1999 })])], "diferente do cadastro");
-  const dele = await registrar(venda([item(p, 1, { preco_compra_centavos: 1 }), item(null, 1, { preco_compra_centavos: 1 })]));
+  const dele = await registrar(venda([item(p, 1, { preco_compra_centavos: 1 })]));
   expect((await db.query("select * from custos_itens_venda()")).rows).toEqual([]);
-  const manual = (await um<{ id: string }>("select id from itens_venda where origem = 'manual'")).id;
-  await falha("select informar_custo_item($1, 5)", [manual], "Só administradores");
+  expect(await estoque(p)).toBe(3);
 
   await entrar(A);
-  const custos = async () => (await db.query<{ c: number | null }>(
-    `select c.preco_compra_centavos::int as c from custos_itens_venda() c join itens_venda i on i.id = c.item_id
-     where c.venda_id = $1 order by i.posicao`, [dele])).rows.map((r) => r.c);
-  expect(await custos()).toEqual([1000, null]);
-  await db.query("select informar_custo_item($1, 700)", [manual]);
-  expect(await custos()).toEqual([1000, 700]);
-  await falha("select informar_custo_item($1, 1)", [manual], "já foi informado");
+  expect(await um("select preco_compra_centavos::int as c from custos_itens_venda() where venda_id = $1", [dele]))
+    .toEqual({ c: 1000 });
   expect(await um("select preco_compra_centavos::int as c from custos_produtos()")).toEqual({ c: 1000 });
-  expect(doAdmin).toBeTruthy();
+});
+
+it("limita o desconto do funcionário a 5%, mas não o do administrador", async () => {
+  await registrar(venda([item(null)], { desconto_centavos: 2000 }));
+  await entrar(F);
+  await entrar(A);
+  const p = await novoProduto(5);
+  await entrar(F);
+  await falha(REGISTRAR, [venda([item(p)], { desconto_centavos: 101 })], "desconto máximo é de 5%");
+  await registrar(venda([item(p)], { desconto_centavos: 100 }));
 });

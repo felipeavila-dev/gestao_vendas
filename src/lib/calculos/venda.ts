@@ -18,6 +18,11 @@ export interface ValoresVenda {
   lucroPercentual: number | null;
 }
 
+/** Percentual do subtotal que um funcionário pode dar de desconto. O banco aplica o mesmo limite. */
+export const LIMITE_DESCONTO_FUNCIONARIO = 5;
+export const descontoMaximoFuncionario = (subtotalCentavos: number) =>
+  Math.floor((subtotalCentavos * LIMITE_DESCONTO_FUNCIONARIO) / 100);
+
 export const usaMaquininha = (forma: FormaPagamento) => forma === "debito" || forma === "credito";
 
 const calcularLucro = (total: number, custo: number | null, taxa: number) => {

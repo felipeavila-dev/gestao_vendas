@@ -27,10 +27,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useConsulta } from "@/hooks/use-consulta";
-import { calcularVenda, usaMaquininha } from "@/lib/calculos/venda";
+import {
+  calcularVenda,
+  descontoMaximoFuncionario,
+  LIMITE_DESCONTO_FUNCIONARIO,
+  usaMaquininha,
+} from "@/lib/calculos/venda";
 import { listarCategorias, listarProdutos, mensagemDeErro, registrarVenda } from "@/lib/dados";
 import { hoje } from "@/lib/datas";
-import { FORMAS_PAGAMENTO } from "@/lib/formatos";
+import { FORMAS_PAGAMENTO, formatarMoeda } from "@/lib/formatos";
 import { criarVendaSchema, type VendaForm } from "@/lib/validacoes";
 import type { Categoria, Produto } from "@/types";
 import { ResumoValores } from "./lista-vendas";
@@ -161,7 +166,7 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className={administrador ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
               <Button
                 type="button"
                 variant="outline"
@@ -170,13 +175,17 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
               >
                 <BookOpen /> Catálogo
               </Button>
-              <Button type="button" variant="outline" className="h-12 md:h-12" onClick={adicionarManual}>
-                <PencilLine /> Manual
-              </Button>
+              {administrador && (
+                <Button type="button" variant="outline" className="h-12 md:h-12" onClick={adicionarManual}>
+                  <PencilLine /> Manual
+                </Button>
+              )}
             </div>
             {!fields.length && (
               <p className="py-3 text-center text-muted-foreground">
-                Escolha um produto do catálogo ou preencha um item manualmente.
+                {administrador
+                  ? "Escolha um produto do catálogo ou preencha um item manualmente."
+                  : "Escolha um produto do catálogo."}
               </p>
             )}
             {erroItens && (
@@ -229,7 +238,16 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
                 />
               )}
             </Campo>
-            <Campo rotulo="Desconto" opcional erro={errors.descontoCentavos?.message}>
+            <Campo
+              rotulo="Desconto"
+              opcional
+              erro={errors.descontoCentavos?.message}
+              ajuda={
+                administrador
+                  ? undefined
+                  : `Máximo de ${LIMITE_DESCONTO_FUNCIONARIO}%: ${formatarMoeda(descontoMaximoFuncionario(calcularParcial(valores).subtotal))}`
+              }
+            >
               {(a) => (
                 <Controller
                   control={control}

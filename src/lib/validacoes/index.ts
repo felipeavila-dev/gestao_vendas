@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { usaMaquininha } from "@/lib/calculos/venda";
+import { descontoMaximoFuncionario, LIMITE_DESCONTO_FUNCIONARIO, usaMaquininha } from "@/lib/calculos/venda";
 import { cnpjValido } from "./cnpj";
 
 const texto = (mensagem: string) => z.string().trim().min(1, mensagem);
@@ -125,6 +125,12 @@ export const criarVendaSchema = (administrador: boolean) =>
           code: "custom",
           path: ["descontoCentavos"],
           message: "O desconto não pode ser maior que o subtotal",
+        });
+      } else if (!administrador && (venda.descontoCentavos ?? 0) > descontoMaximoFuncionario(subtotal)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["descontoCentavos"],
+          message: `O desconto máximo é de ${LIMITE_DESCONTO_FUNCIONARIO}%`,
         });
       }
       if (usaMaquininha(venda.formaPagamento) && !venda.taxaRepassada && venda.taxaCentesimos == null) {

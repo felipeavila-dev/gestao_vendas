@@ -35,6 +35,11 @@ it("valida desconto, estoque e taxa da venda", () => {
   delete semCampo.precoCompraCentavos;
   const resultado = criarVendaSchema(false).safeParse({ ...venda, itens: [semCampo] });
   expect(resultado.data?.itens[0].precoCompraCentavos).toBeNull();
+  // Subtotal de 100 centavos: o funcionário pode dar até 5.
+  const doFuncionario = (descontoCentavos: number) =>
+    criarVendaSchema(false).safeParse({ ...venda, descontoCentavos }).success;
+  expect([doFuncionario(5), doFuncionario(6)]).toEqual([true, false]);
+  expect(caminhos({ descontoCentavos: 100 })).toBeUndefined();
   expect(caminhos({ itens: [] })).toEqual(["itens"]);
   // null é o valor de um campo numérico apagado
   expect(caminhos({ descontoCentavos: null, taxaCentesimos: null })).toBeUndefined();

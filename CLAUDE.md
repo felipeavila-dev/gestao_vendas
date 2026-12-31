@@ -7,7 +7,7 @@ Sistema web para pequenas empresas gerenciarem compra e venda de produtos, estoq
 1. **Interface:** aprovada pelo usuário em 31/12/2026. Não mude telas sem pedido.
 2. **Banco de dados (atual):**
    - [x] Estrutura, segurança e funções de venda em `supabase/migrations/`
-   - [ ] Projeto criado no Supabase e migrations aplicadas
+   - [x] Projeto criado no Supabase (`gestao_vendas_app`) e estrutura inicial aplicada
    - [x] Perfis de acesso e tela de equipe, com dados de teste
    - [ ] Login, cadastro, convite da equipe e recuperação de senha com o Supabase Auth
    - [ ] `lib/dados/` e imagens usando o Supabase no lugar dos dados de teste
@@ -75,8 +75,9 @@ A mensagem após o envio é a mesma, exista ou não uma conta com aquele e-mail.
 ### Perfis de acesso
 - **Administrador:** faz tudo. Quem cadastra a empresa é o primeiro administrador.
 - **Funcionário:** só registra vendas, consulta as próprias vendas (com comprovante) e gera relatório das próprias vendas. Não cancela vendas e não acessa dashboard, produtos, categorias, despesas nem equipe.
-- **O funcionário não vê preço de compra nem lucro**, em nenhuma tela ou PDF, e vende itens do catálogo só pelo preço cadastrado. No banco, ninguém lê `preco_compra_centavos` direto das tabelas (não use `select *` em `produtos` e `itens_venda`): administradores usam `custos_produtos()` e `custos_itens_venda()`.
-- **Custo pendente:** o item manual vendido por funcionário fica sem custo até um administrador informá-lo, uma única vez. É a única exceção à regra de não alterar vendas. Enquanto isso, a venda conta no total, mas não no lucro, e a tela avisa.
+- **O funcionário não vê preço de compra nem lucro**, em nenhuma tela ou PDF, e vende **somente itens do catálogo**, pelo preço cadastrado. O item manual é exclusivo do administrador. No banco, ninguém lê `preco_compra_centavos` direto das tabelas (não use `select *` em `produtos` e `itens_venda`): administradores usam `custos_produtos()` e `custos_itens_venda()`.
+- **Desconto do funcionário:** no máximo 5% do subtotal (`LIMITE_DESCONTO_FUNCIONARIO` e `registrar_venda`). O administrador não tem limite além do subtotal.
+- **Custo pendente:** sem uso atual, pois só surgia de item manual vendido por funcionário. O tratamento continua no código e no banco (`informar_custo_item`).
 - As regras valem no banco (políticas e funções). Esconder um botão na tela não é proteção.
 
 ### Equipe (só administrador)
@@ -190,7 +191,7 @@ Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 
 - Senhas ficam só no Supabase Auth. A chave secreta (`service_role`) fica só no servidor e nunca vai para o cliente.
 - Valide os dados com Zod também no servidor.
 - Mudanças de esquema são feitas por migrations versionadas.
-- Nunca altere uma migration já aplicada no Supabase: crie outra. `supabase/estrutura.test.ts` aplica todas em um PostgreSQL em memória e testa isolamento, vendas e cancelamento.
+- A migration inicial **já foi aplicada** no projeto. Nunca a altere: crie outra e aplique com `npx supabase db push --linked` (use `--dry-run` antes). `supabase/estrutura.test.ts` aplica todas em um PostgreSQL em memória e testa isolamento, vendas e cancelamento.
 - O convite é feito no servidor, com a chave secreta, depois de conferir que quem convida é administrador; só então a pessoa entra em `usuarios`. Nunca use empresa ou perfil vindos de `user_metadata`, que o próprio usuário altera.
 - Vendas só são gravadas por `registrar_venda` e `cancelar_venda`. O usuário não tem permissão de alterar as tabelas diretamente.
 - A empresa é criada por um gatilho no cadastro do usuário, a partir de `nome_empresa`, `cnpj` e `responsavel` enviados no `signUp`.

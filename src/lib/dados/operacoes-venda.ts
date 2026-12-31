@@ -1,3 +1,4 @@
+import { descontoMaximoFuncionario, LIMITE_DESCONTO_FUNCIONARIO } from "@/lib/calculos/venda";
 import type { BancoMock } from "@/lib/mocks";
 import type { NovaVenda, Venda } from "@/types";
 import { ErroDados, ehAdministrador, exigirAdministrador, novoId, usuarioAtual } from "./armazenamento";
@@ -5,6 +6,13 @@ import { ErroDados, ehAdministrador, exigirAdministrador, novoId, usuarioAtual }
 /** Valida todo o estoque antes de alterar qualquer coisa. */
 export function registrarVendaNoBanco(banco: BancoMock, nova: NovaVenda): Venda {
   const administrador = ehAdministrador(banco);
+  if (!administrador && nova.itens.some((i) => i.origem !== "catalogo" || !i.produtoId)) {
+    throw new ErroDados("Só administradores podem vender itens manuais.");
+  }
+  const subtotal = nova.itens.reduce((t, i) => t + i.precoVendaCentavos * i.quantidade, 0);
+  if (!administrador && nova.descontoCentavos > descontoMaximoFuncionario(subtotal)) {
+    throw new ErroDados(`O desconto máximo é de ${LIMITE_DESCONTO_FUNCIONARIO}%.`);
+  }
   const pedidos = new Map<string, number>();
   for (const item of nova.itens) {
     if (item.produtoId) {
