@@ -15,13 +15,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useConsulta } from "@/hooks/use-consulta";
-import { obterEmpresa } from "@/lib/dados";
+import { obterEmpresa, sair } from "@/lib/dados";
 import { cn } from "@/lib/utils";
 import { BotaoTema } from "./botao-tema";
 import { Logotipo } from "./logotipo";
@@ -67,15 +67,25 @@ function LinkMenu({ destino, aoNavegar }: { destino: Destino; aoNavegar?: () => 
   );
 }
 
-function LinkSair() {
+function useSair() {
+  const router = useRouter();
+  return async () => {
+    await sair();
+    router.replace("/login");
+  };
+}
+
+function BotaoSair() {
+  const encerrar = useSair();
   return (
-    <Link
-      href="/login"
+    <button
+      type="button"
+      onClick={encerrar}
       className="flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:h-10"
     >
       <LogOut className="size-4.5" aria-hidden />
       Sair
-    </Link>
+    </button>
   );
 }
 
@@ -106,7 +116,7 @@ export function MenuLateral() {
         ))}
       </nav>
       <div className="flex items-center justify-between border-t pt-3">
-        <LinkSair />
+        <BotaoSair />
         <BotaoTema />
       </div>
     </aside>
@@ -141,6 +151,7 @@ const classeBarra = "flex h-15 flex-col items-center justify-center gap-1 text-[
 export function BarraCelular() {
   const [aberto, setAberto] = useState(false);
   const caminho = usePathname();
+  const encerrar = useSair();
   const { administrador } = useSessao();
   const noMenu = demais.some((d) => estaAtivo(caminho, d.href));
   return (
@@ -170,15 +181,15 @@ export function BarraCelular() {
               {demais.map((d) => (
                 <LinkMenu key={d.href} destino={d} aoNavegar={() => setAberto(false)} />
               ))}
-              <LinkSair />
+              <BotaoSair />
             </div>
           </SheetContent>
         </Sheet>
       ) : (
-        <Link href="/login" className={cn(classeBarra, "text-muted-foreground")}>
+        <button type="button" onClick={encerrar} className={cn(classeBarra, "text-muted-foreground")}>
           <LogOut className="size-5" aria-hidden />
           Sair
-        </Link>
+        </button>
       )}
     </nav>
   );

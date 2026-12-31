@@ -5,7 +5,7 @@ import { createContext, use, useEffect } from "react";
 
 import { Carregando, EstadoErro } from "@/components/comum/pagina";
 import { useConsulta } from "@/hooks/use-consulta";
-import { obterUsuarioAtual } from "@/lib/dados";
+import { obterUsuarioAtual, sair } from "@/lib/dados";
 import type { PerfilUsuario, Usuario } from "@/types";
 
 const ContextoSessao = createContext<Usuario | null>(null);
@@ -34,6 +34,11 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (destino) router.replace(destino);
   }, [destino, router]);
+
+  // null: sem sessão ou acesso desativado.
+  useEffect(() => {
+    if (usuario === null) sair().then(() => router.replace("/login"));
+  }, [usuario, router]);
 
   if (erro || !usuario || destino) {
     return (

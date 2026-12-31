@@ -31,7 +31,6 @@ import {
   type RecuperarSenhaForm,
   type RedefinirSenhaForm,
 } from "@/lib/validacoes";
-import { limparCnpj } from "@/lib/validacoes/cnpj";
 
 function CartaoAcesso({
   titulo,
@@ -65,9 +64,9 @@ export function FormularioLogin() {
   });
   const { errors, isSubmitting } = formState;
 
-  async function enviar({ email }: LoginForm) {
+  async function enviar({ email, senha }: LoginForm) {
     try {
-      const usuario = await entrar(email);
+      const usuario = await entrar(email, senha);
       router.push(paginaInicial(usuario.perfil));
     } catch (erro) {
       toast.error(mensagemDeErro(erro));
@@ -76,10 +75,6 @@ export function FormularioLogin() {
 
   return (
     <CartaoAcesso titulo="Entrar" descricao="Acesse a conta da sua empresa.">
-      <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-        Versão de teste: use qualquer e-mail e senha para entrar como administrador. Para ver como
-        funcionário, use ana@exemplo.com.br.
-      </p>
       <form method="post" onSubmit={handleSubmit(enviar)} className="space-y-4" noValidate>
         <Campo rotulo="E-mail" erro={errors.email?.message}>
           {(a) => <Input {...a} type="email" autoComplete="email" {...register("email")} />}
@@ -108,6 +103,7 @@ export function FormularioLogin() {
 
 export function FormularioCadastro() {
   const router = useRouter();
+  const [confirmar, setConfirmar] = useState<string>();
   const { register, control, handleSubmit, formState } = useForm<CadastroForm>({
     resolver: zodResolver(cadastroSchema),
     defaultValues: { nome: "", cnpj: "", responsavel: "", email: "", senha: "", confirmacao: "" },
@@ -116,13 +112,12 @@ export function FormularioCadastro() {
 
   async function enviar(d: CadastroForm) {
     try {
-      await cadastrarEmpresa({
-        nome: d.nome,
-        cnpj: limparCnpj(d.cnpj),
-        responsavel: d.responsavel || undefined,
-        email: d.email,
-        logotipo: d.logotipo,
-      });
+      const { confirmarEmail } = await cadastrarEmpresa(d);
+      if (confirmarEmail) {
+        setConfirmar(d.email);
+        return;
+      }
+      await entrar(d.email, d.senha);
       toast.success("Conta criada");
       router.push("/dashboard");
     } catch (erro) {
@@ -130,8 +125,25 @@ export function FormularioCadastro() {
     }
   }
 
+  if (confirmar) {
+    return (
+      <CartaoAcesso
+        titulo="Confirme seu e-mail"
+        descricao={`Enviamos um link para ${confirmar}. Abra-o para ativar a conta.`}
+      >
+        <MailCheck className="mx-auto size-10 text-primary" aria-hidden />
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/login">Voltar para o login</Link>
+        </Button>
+      </CartaoAcesso>
+    );
+  }
+
   return (
-    <CartaoAcesso titulo="Criar conta" descricao="Cadastre sua empresa para começar. Você será o administrador.">
+    <CartaoAcesso
+      titulo="Criar conta"
+      descricao="Cadastre sua empresa para começar. Você será o administrador."
+    >
       <form method="post" onSubmit={handleSubmit(enviar)} className="space-y-4" noValidate>
         <Campo rotulo="Nome da empresa" erro={errors.nome?.message}>
           {(a) => <Input {...a} autoComplete="organization" {...register("nome")} />}
@@ -228,12 +240,6 @@ export function FormularioRecuperarSenha() {
         descricao={`Se houver uma conta com ${enviadoPara}, você receberá um link para criar uma nova senha.`}
       >
         <MailCheck className="mx-auto size-10 text-primary" aria-hidden />
-        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Versão de teste: nenhum e-mail é enviado.{" "}
-          <Link href="/redefinir-senha" className={classeLink}>
-            Abrir a tela do link
-          </Link>
-        </p>
         <Button asChild variant="outline" className="w-full">
           <Link href="/login">Voltar para o login</Link>
         </Button>
@@ -248,8 +254,12 @@ export function FormularioRecuperarSenha() {
         noValidate
         className="space-y-4"
         onSubmit={handleSubmit(async ({ email }) => {
-          await enviarRecuperacaoSenha();
-          setEnviadoPara(email);
+          try {
+            await enviarRecuperacaoSenha(email);
+            setEnviadoPara(email);
+          } catch (erro) {
+            toast.error(mensagemDeErro(erro));
+          }
         })}
       >
         <Campo rotulo="E-mail" erro={formState.errors.email?.message}>
@@ -279,10 +289,14 @@ export function FormularioRedefinirSenha() {
         method="post"
         noValidate
         className="space-y-4"
-        onSubmit={handleSubmit(async () => {
-          await redefinirSenha();
-          toast.success("Senha alterada. Entre com a nova senha.");
-          router.push("/login");
+        onSubmit={handleSubmit(async ({ senha }) => {
+          try {
+            await redefinirSenha(senha);
+            toast.success("Senha salva. Entre com ela.");
+            router.push("/login");
+          } catch (erro) {
+            toast.error(mensagemDeErro(erro));
+          }
         })}
       >
         <CamposNovaSenha

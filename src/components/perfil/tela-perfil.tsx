@@ -3,21 +3,18 @@
 import { useState } from "react";
 
 import { CampoImagem } from "@/components/comum/campos";
-import { Confirmacao } from "@/components/comum/confirmacao";
 import { salvarComAviso } from "@/components/comum/dialogo-formulario";
 import { CabecalhoPagina, Carregando, EstadoErro } from "@/components/comum/pagina";
 import { useSessao } from "@/components/layout/sessao";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConsulta } from "@/hooks/use-consulta";
-import { alterarLogotipo, obterEmpresa, restaurarDadosDeTeste } from "@/lib/dados";
+import { alterarLogotipo, obterEmpresa } from "@/lib/dados";
 import { formatarCnpj, rotuloPerfil } from "@/lib/formatos";
 
 export function TelaPerfil() {
   const { administrador, usuario } = useSessao();
   const { dados, erro, tentarNovamente } = useConsulta(obterEmpresa);
   const [salvando, setSalvando] = useState(false);
-  const [restaurando, setRestaurando] = useState(false);
 
   async function trocarLogotipo(logotipo?: string) {
     setSalvando(true);
@@ -87,34 +84,9 @@ export function TelaPerfil() {
                 <Dados campos={campos} />
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  <h2>Dados de teste</h2>
-                </CardTitle>
-                <CardDescription>
-                  Nesta versão, tudo fica salvo apenas neste navegador. Você pode voltar aos dados iniciais
-                  quando quiser.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button variant="outline" onClick={() => setRestaurando(true)}>
-                  Restaurar dados de teste
-                </Button>
-              </CardContent>
-            </Card>
           </>
         )}
       </div>
-      <Confirmacao
-        aberto={restaurando}
-        aoFechar={() => setRestaurando(false)}
-        titulo="Restaurar os dados de teste?"
-        descricao="Tudo o que você cadastrou neste navegador será substituído pelos dados iniciais."
-        acao="Restaurar"
-        sucesso="Dados restaurados"
-        aoConfirmar={restaurarDadosDeTeste}
-      />
     </div>
   );
 }

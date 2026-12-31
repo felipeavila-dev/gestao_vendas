@@ -119,8 +119,8 @@ function FormularioPessoa({
       () =>
         pessoa
           ? alterarUsuario(pessoa.id, d)
-          : cadastrarUsuario({ nome: d.nome, email: d.email, perfil: d.perfil }),
-      pessoa ? "Pessoa atualizada" : "Pessoa cadastrada",
+          : cadastrarUsuario(d),
+      pessoa ? "Pessoa atualizada" : "Convite enviado",
       aoFechar,
     );
 
@@ -135,7 +135,7 @@ function FormularioPessoa({
         ajuda={
           pessoa
             ? "O e-mail de acesso não pode ser alterado."
-            : "A pessoa receberá um convite neste e-mail para criar a senha (não enviado na versão de teste)."
+            : "A pessoa receberá um convite neste e-mail para criar a senha."
         }
       >
         {(a) => (

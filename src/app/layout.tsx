@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 
+import { LinkDoEmail } from "@/components/auth/link-do-email";
 import { ProvedorTema } from "@/components/layout/provedor-tema";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         <ProvedorTema>
           {children}
+          <LinkDoEmail />
           <Toaster position="top-center" />
         </ProvedorTema>
       </body>

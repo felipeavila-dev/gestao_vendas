@@ -9,8 +9,8 @@ Sistema web para pequenas empresas gerenciarem compra e venda de produtos, estoq
    - [x] Estrutura, segurança e funções de venda em `supabase/migrations/`
    - [x] Projeto criado no Supabase (`gestao_vendas_app`) e estrutura inicial aplicada
    - [x] Perfis de acesso e tela de equipe, com dados de teste
-   - [ ] Login, cadastro, convite da equipe e recuperação de senha com o Supabase Auth
-   - [ ] `lib/dados/` e imagens usando o Supabase no lugar dos dados de teste
+   - [ ] Login, cadastro, convite da equipe e recuperação de senha com o Supabase Auth (implementados; falta testar com contas reais)
+   - [ ] `lib/dados/` e imagens usando o Supabase (implementados; falta testar com contas reais)
 
 Atualize esta lista a cada passo.
 
@@ -209,9 +209,11 @@ npm test
 npm run build
 ```
 
-## Notas da fase 1
+## Notas de desenvolvimento
 
-- Os dados de teste ficam no `localStorage` do navegador. Perfil > "Restaurar dados de teste" volta ao estado inicial.
-- `lib/dados/armazenamento.ts` é o que o Supabase substitui na fase 2. Depois de gravar, a camada de dados avisa as telas, que se atualizam pelo hook `useConsulta`.
+- Variáveis em `.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`.
+- `lib/dados/` fala com o Supabase; depois de gravar, avisa as telas, que se atualizam pelo hook `useConsulta`.
+- O que exige a chave secreta fica em `lib/servidor/acoes.ts`. `src/proxy.ts` renova a sessão e protege as rotas.
+- Os dados de teste de `lib/mocks/` não são mais usados pelas telas.
 - Não leia a data atual durante a renderização: as páginas são geradas no build e a data ficaria congelada. Leia ao carregar os dados.
 - O Next.js instalado pode diferir do que você conhece. Siga o `AGENTS.md`.

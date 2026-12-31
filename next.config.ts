@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // O logotipo do cadastro vai junto na ação do servidor.
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
 };
 
 export default nextConfig;

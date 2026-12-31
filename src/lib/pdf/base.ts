@@ -28,6 +28,8 @@ export const moedaPdf = (centavos: number) => formatarMoeda(centavos).replace(/\
 /** O jsPDF não lê WebP em todos os casos, então o logotipo vira PNG. */
 async function lerLogotipo(src: string) {
   const imagem = new Image();
+  // Necessário para desenhar no canvas uma imagem vinda do Storage.
+  imagem.crossOrigin = "anonymous";
   imagem.src = src;
   await imagem.decode();
   const tela = document.createElement("canvas");
