@@ -1,13 +1,22 @@
 import { hoje, somarDias } from "@/lib/datas";
-import type { Categoria, Despesa, Empresa, FormaPagamento, Produto, Venda } from "@/types";
+import type { Categoria, Despesa, Empresa, FormaPagamento, Produto, Usuario, Venda } from "@/types";
 
 export interface BancoMock {
   empresa: Empresa;
+  usuarios: Usuario[];
+  /** Quem está usando o sistema (login simulado). */
+  usuarioAtualId: string;
   categorias: Categoria[];
   produtos: Produto[];
   despesas: Despesa[];
   vendas: Venda[];
 }
+
+const usuarios: Usuario[] = [
+  { id: "usu-1", nome: "Responsável Exemplo", email: "contato@exemplo.com.br", perfil: "administrador", ativo: true },
+  { id: "usu-2", nome: "Ana Souza", email: "ana@exemplo.com.br", perfil: "funcionario", ativo: true },
+  { id: "usu-3", nome: "Bruno Lima", email: "bruno@exemplo.com.br", perfil: "funcionario", ativo: false },
+];
 
 const categorias: Categoria[] = [
   { id: "cat-1", nome: "Notebooks", descricao: "Notebooks novos e seminovos" },
@@ -94,6 +103,8 @@ export function criarBancoMock(dia = hoje()): BancoMock {
       responsavel: "Responsável Exemplo",
       email: "contato@exemplo.com.br",
     },
+    usuarios,
+    usuarioAtualId: "usu-1",
     categorias,
     produtos,
     despesas: linhasDespesa.map(([dias, nome, descricao, valorCentavos], i) => ({
@@ -107,6 +118,8 @@ export function criarBancoMock(dia = hoje()): BancoMock {
       ([dias, itens, formaPagamento, descontoCentavos, taxaCentesimos, taxaRepassada, cliente, cancelada], i) => ({
         id: `venda-${i + 1}`,
         numero: linhasVenda.length - i,
+        vendedorId: usuarios[i % 3 === 1 ? 1 : 0].id,
+        vendedorNome: usuarios[i % 3 === 1 ? 1 : 0].nome,
         itens: itens.map(([indice, quantidade], j) => {
           const p = produtos[indice];
           return {

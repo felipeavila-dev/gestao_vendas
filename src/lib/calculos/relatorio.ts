@@ -21,7 +21,9 @@ export interface Relatorio {
   quantidadeVendas: number;
   totalVendas: number;
   totalDespesas: number;
+  /** Não inclui as vendas com custo pendente. */
   lucroVendas: number;
+  custosPendentes: number;
   /** Lucro das vendas menos despesas; com filtro de venda ativo, só o lucro das vendas. */
   resultado: number;
   filtroDeVendaAtivo: boolean;
@@ -61,7 +63,7 @@ export function montarRelatorio({
 
   const validas = linhas.filter((l) => l.venda.status === "concluida");
   const totalVendas = validas.reduce((t, l) => t + l.valores.total, 0);
-  const lucroVendas = validas.reduce((t, l) => t + l.valores.lucro, 0);
+  const lucroVendas = validas.reduce((t, l) => t + (l.valores.lucro ?? 0), 0);
   const totalDespesas = despesasDoPeriodo.reduce((t, d) => t + d.valorCentavos, 0);
   const filtroDeVendaAtivo = Boolean(categoriaId || formaPagamento);
 
@@ -77,6 +79,7 @@ export function montarRelatorio({
     totalVendas,
     totalDespesas,
     lucroVendas,
+    custosPendentes: validas.filter((l) => l.valores.lucro === null).length,
     resultado: filtroDeVendaAtivo ? lucroVendas : lucroVendas - totalDespesas,
     filtroDeVendaAtivo,
     porForma: [...formas]

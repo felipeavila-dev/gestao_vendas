@@ -56,7 +56,8 @@ function Comprovante({ venda }: { venda: Venda }) {
 
   function imprimir() {
     const url = URL.createObjectURL(arquivo);
-    if (!window.open(url, "_blank")) toast.error("O navegador bloqueou a nova aba. Baixe o PDF para imprimir.");
+    if (!window.open(url, "_blank"))
+      toast.error("O navegador bloqueou a nova aba. Baixe o PDF para imprimir.");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 

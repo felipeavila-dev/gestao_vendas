@@ -103,7 +103,7 @@ export function TelaProdutos() {
                   ),
                 },
                 { titulo: "Categoria", celula: nomeCategoria },
-                { titulo: "Compra", direita: true, celula: (p) => formatarMoeda(p.precoCompraCentavos) },
+                { titulo: "Compra", direita: true, celula: (p) => formatarMoeda(p.precoCompraCentavos ?? 0) },
                 { titulo: "Venda", direita: true, celula: (p) => formatarMoeda(p.precoVendaCentavos) },
                 { titulo: "Estoque", direita: true, celula: (p) => <Estoque quantidade={p.quantidade} /> },
                 { titulo: "Ações", direita: true, celula: acoes },
@@ -123,7 +123,7 @@ export function TelaProdutos() {
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 border-t pt-3">
                     {[
-                      ["Compra", formatarMoeda(p.precoCompraCentavos)],
+                      ["Compra", formatarMoeda(p.precoCompraCentavos ?? 0)],
                       ["Venda", formatarMoeda(p.precoVendaCentavos)],
                       ["Estoque", <Estoque key="e" quantidade={p.quantidade} />],
                     ].map(([rotulo, valor]) => (
@@ -186,7 +186,7 @@ function FormularioProduto({
       descricao: produto?.descricao ?? "",
       foto: produto?.foto,
       categoriaId: produto?.categoriaId,
-      precoCompraCentavos: produto?.precoCompraCentavos,
+      precoCompraCentavos: produto?.precoCompraCentavos ?? undefined,
       precoVendaCentavos: produto?.precoVendaCentavos,
       quantidade: produto?.quantidade ?? 1,
     },

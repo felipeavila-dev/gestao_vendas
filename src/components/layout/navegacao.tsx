@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Tags,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ import { obterEmpresa } from "@/lib/dados";
 import { cn } from "@/lib/utils";
 import { BotaoTema } from "./botao-tema";
 import { Logotipo } from "./logotipo";
+import { useSessao } from "./sessao";
 
 interface Destino {
   href: string;
@@ -33,15 +35,18 @@ interface Destino {
 const inicio: Destino = { href: "/dashboard", rotulo: "Início", icone: LayoutDashboard };
 const vendas: Destino = { href: "/vendas", rotulo: "Vendas", icone: ShoppingCart };
 const produtos: Destino = { href: "/produtos", rotulo: "Produtos", icone: Package };
+const relatorios: Destino = { href: "/relatorios", rotulo: "Relatórios", icone: ChartNoAxesColumn };
+const perfil: Destino = { href: "/perfil", rotulo: "Perfil", icone: UserRound };
 const demais: Destino[] = [
   { href: "/categorias", rotulo: "Categorias", icone: Tags },
   { href: "/despesas", rotulo: "Despesas", icone: Receipt },
-  { href: "/relatorios", rotulo: "Relatórios", icone: ChartNoAxesColumn },
-  { href: "/perfil", rotulo: "Perfil", icone: UserRound },
+  relatorios,
+  { href: "/equipe", rotulo: "Equipe", icone: UsersRound },
+  perfil,
 ];
+const menuFuncionario = [vendas, relatorios, perfil];
 
-const estaAtivo = (caminho: string, href: string) =>
-  caminho === href || caminho.startsWith(`${href}/`);
+const estaAtivo = (caminho: string, href: string) => caminho === href || caminho.startsWith(`${href}/`);
 
 function LinkMenu({ destino, aoNavegar }: { destino: Destino; aoNavegar?: () => void }) {
   const ativo = estaAtivo(usePathname(), destino.href);
@@ -85,6 +90,8 @@ function MarcaEmpresa() {
 }
 
 export function MenuLateral() {
+  const { administrador } = useSessao();
+  const destinos = administrador ? [inicio, vendas, produtos, ...demais] : menuFuncionario;
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card p-4 md:flex">
       <MarcaEmpresa />
@@ -94,7 +101,7 @@ export function MenuLateral() {
         </Link>
       </Button>
       <nav aria-label="Principal" className="mt-4 flex flex-1 flex-col gap-1 overflow-y-auto">
-        {[inicio, vendas, produtos, ...demais].map((d) => (
+        {destinos.map((d) => (
           <LinkMenu key={d.href} destino={d} />
         ))}
       </nav>
@@ -134,37 +141,45 @@ const classeBarra = "flex h-15 flex-col items-center justify-center gap-1 text-[
 export function BarraCelular() {
   const [aberto, setAberto] = useState(false);
   const caminho = usePathname();
+  const { administrador } = useSessao();
   const noMenu = demais.some((d) => estaAtivo(caminho, d.href));
   return (
     <nav
       aria-label="Principal"
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ItemBarra destino={inicio} />
-      <ItemBarra destino={vendas} />
+      <ItemBarra destino={administrador ? inicio : vendas} />
+      <ItemBarra destino={administrador ? vendas : relatorios} />
       <Link href="/vendas/nova" aria-label="Nova venda" className="flex items-center justify-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Plus className="size-6" aria-hidden />
         </span>
       </Link>
-      <ItemBarra destino={produtos} />
-      <Sheet open={aberto} onOpenChange={setAberto}>
-        <SheetTrigger className={cn(classeBarra, noMenu ? "text-primary" : "text-muted-foreground")}>
-          <Menu className="size-5" aria-hidden />
-          Mais
-        </SheetTrigger>
-        <SheetContent side="bottom" className="rounded-t-2xl" aria-describedby={undefined}>
-          <SheetHeader>
-            <SheetTitle>Mais opções</SheetTitle>
-          </SheetHeader>
-          <div className="flex flex-col gap-1 px-4 pb-6">
-            {demais.map((d) => (
-              <LinkMenu key={d.href} destino={d} aoNavegar={() => setAberto(false)} />
-            ))}
-            <LinkSair />
-          </div>
-        </SheetContent>
-      </Sheet>
+      <ItemBarra destino={administrador ? produtos : perfil} />
+      {administrador ? (
+        <Sheet open={aberto} onOpenChange={setAberto}>
+          <SheetTrigger className={cn(classeBarra, noMenu ? "text-primary" : "text-muted-foreground")}>
+            <Menu className="size-5" aria-hidden />
+            Mais
+          </SheetTrigger>
+          <SheetContent side="bottom" className="rounded-t-2xl" aria-describedby={undefined}>
+            <SheetHeader>
+              <SheetTitle>Mais opções</SheetTitle>
+            </SheetHeader>
+            <div className="flex flex-col gap-1 px-4 pb-6">
+              {demais.map((d) => (
+                <LinkMenu key={d.href} destino={d} aoNavegar={() => setAberto(false)} />
+              ))}
+              <LinkSair />
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Link href="/login" className={cn(classeBarra, "text-muted-foreground")}>
+          <LogOut className="size-5" aria-hidden />
+          Sair
+        </Link>
+      )}
     </nav>
   );
 }

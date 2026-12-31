@@ -1,5 +1,6 @@
 export type FormaPagamento = "pix" | "dinheiro" | "debito" | "credito" | "outros";
 export type StatusVenda = "concluida" | "cancelada";
+export type PerfilUsuario = "administrador" | "funcionario";
 export type OrigemItem = "catalogo" | "manual";
 
 export interface Empresa {
@@ -8,6 +9,14 @@ export interface Empresa {
   responsavel?: string;
   email: string;
   logotipo?: string;
+}
+
+export interface Usuario {
+  id: string;
+  nome: string;
+  email: string;
+  perfil: PerfilUsuario;
+  ativo: boolean;
 }
 
 export interface Categoria {
@@ -23,7 +32,8 @@ export interface Produto {
   foto?: string;
   descricao?: string;
   categoriaId?: string;
-  precoCompraCentavos: number;
+  /** Nulo para funcionários, que não veem o custo. */
+  precoCompraCentavos: number | null;
   precoVendaCentavos: number;
   quantidade: number;
 }
@@ -46,7 +56,8 @@ export interface ItemVenda {
   descricao: string;
   categoriaId?: string;
   categoriaNome?: string;
-  precoCompraCentavos: number;
+  /** Nulo para funcionários ou enquanto o custo de um item manual está pendente. */
+  precoCompraCentavos: number | null;
   precoVendaCentavos: number;
   quantidade: number;
 }
@@ -54,6 +65,8 @@ export interface ItemVenda {
 export interface Venda {
   id: string;
   numero: number;
+  vendedorId: string;
+  vendedorNome: string;
   itens: ItemVenda[];
   descontoCentavos: number;
   formaPagamento: FormaPagamento;
@@ -66,6 +79,6 @@ export interface Venda {
   status: StatusVenda;
 }
 
-export type NovaVenda = Omit<Venda, "id" | "numero" | "status" | "itens"> & {
+export type NovaVenda = Omit<Venda, "id" | "numero" | "vendedorId" | "vendedorNome" | "status" | "itens"> & {
   itens: Omit<ItemVenda, "id" | "categoriaNome">[];
 };

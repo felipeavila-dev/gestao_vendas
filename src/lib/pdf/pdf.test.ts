@@ -26,10 +26,18 @@ it("não gera comprovante de venda cancelada", async () => {
 
 it("o PDF do relatório mostra só o que se aplica ao tipo", async () => {
   const texto = async (tipo: "completo" | "vendas" | "despesas") =>
-    (await montarRelatorioPdf({ tipo, relatorio, periodo, empresa: banco.empresa })).output();
+    (await montarRelatorioPdf({ tipo, relatorio, periodo, empresa: banco.empresa, mostrarLucro: true })).output();
   const [completo, vendas, despesas] = await Promise.all([texto("completo"), texto("vendas"), texto("despesas")]);
   expect(completo).toMatch(/49\.247,00[^]*6\.436,09[^]*Marina Costa[^]*Aluguel/);
   expect(vendas).not.toContain("Aluguel");
   expect(despesas).toContain("Aluguel");
   expect(despesas).not.toMatch(/Marina Costa|49\.247,00/);
+});
+
+it("o PDF do funcionário não mostra lucro", async () => {
+  const doc = await montarRelatorioPdf({
+    tipo: "vendas", relatorio, periodo, empresa: banco.empresa, vendedor: "Ana Souza", mostrarLucro: false,
+  });
+  expect(doc.output()).toContain("Vendedor: Ana Souza");
+  expect(doc.output()).not.toMatch(/lucro|preju|492,49/i);
 });

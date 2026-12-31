@@ -9,6 +9,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Campo, CampoImagem } from "@/components/comum/campos";
+import { paginaInicial } from "@/components/layout/sessao";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,15 +65,20 @@ export function FormularioLogin() {
   });
   const { errors, isSubmitting } = formState;
 
-  async function enviar() {
-    await entrar();
-    router.push("/dashboard");
+  async function enviar({ email }: LoginForm) {
+    try {
+      const usuario = await entrar(email);
+      router.push(paginaInicial(usuario.perfil));
+    } catch (erro) {
+      toast.error(mensagemDeErro(erro));
+    }
   }
 
   return (
     <CartaoAcesso titulo="Entrar" descricao="Acesse a conta da sua empresa.">
       <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-        Versão de teste: use qualquer e-mail e senha.
+        Versão de teste: use qualquer e-mail e senha para entrar como administrador. Para ver como
+        funcionário, use ana@exemplo.com.br.
       </p>
       <form method="post" onSubmit={handleSubmit(enviar)} className="space-y-4" noValidate>
         <Campo rotulo="E-mail" erro={errors.email?.message}>
@@ -125,7 +131,7 @@ export function FormularioCadastro() {
   }
 
   return (
-    <CartaoAcesso titulo="Criar conta" descricao="Cadastre sua empresa para começar.">
+    <CartaoAcesso titulo="Criar conta" descricao="Cadastre sua empresa para começar. Você será o administrador.">
       <form method="post" onSubmit={handleSubmit(enviar)} className="space-y-4" noValidate>
         <Campo rotulo="Nome da empresa" erro={errors.nome?.message}>
           {(a) => <Input {...a} autoComplete="organization" {...register("nome")} />}

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { hoje, periodoPredefinido } from "@/lib/datas";
 import { formatarCnpj } from "@/lib/formatos";
-import { vendaSchema } from ".";
+import { criarVendaSchema } from ".";
 import { cnpjValido } from "./cnpj";
 
 it("valida CNPJ numérico e alfanumérico", () => {
@@ -21,12 +21,20 @@ it("usa o dia de São Paulo", () => {
 it("valida desconto, estoque e taxa da venda", () => {
   const item = { origem: "manual", nome: "X", descricao: "Y", precoCompraCentavos: 1, precoVendaCentavos: 100, quantidade: 1 };
   const venda = { itens: [item], formaPagamento: "pix", taxaRepassada: false, data: "2026-12-31" };
-  const caminhos = (v: object) => vendaSchema.safeParse({ ...venda, ...v }).error?.issues.map((i) => i.path.join("."));
+  const caminhos = (v: object) => criarVendaSchema(true).safeParse({ ...venda, ...v }).error?.issues.map((i) => i.path.join("."));
   expect(caminhos({})).toBeUndefined();
   expect(caminhos({ descontoCentavos: 101 })).toEqual(["descontoCentavos"]);
   expect(caminhos({ formaPagamento: "credito" })).toEqual(["taxaCentesimos"]);
   expect(caminhos({ formaPagamento: "credito", taxaRepassada: true })).toBeUndefined();
   expect(caminhos({ itens: [{ ...item, origem: "catalogo", estoqueDisponivel: 1, quantidade: 2 }] })).toEqual(["itens.0.quantidade"]);
+  const semCusto = { ...venda, itens: [{ ...item, precoCompraCentavos: undefined }] };
+  expect(caminhos(semCusto)).toEqual(["itens.0.precoCompraCentavos"]);
+  expect(criarVendaSchema(false).safeParse(semCusto).data?.itens[0].precoCompraCentavos).toBeNull();
+  // No formulário do funcionário, o campo nem existe.
+  const semCampo = { ...item, precoCompraCentavos: undefined as number | undefined };
+  delete semCampo.precoCompraCentavos;
+  const resultado = criarVendaSchema(false).safeParse({ ...venda, itens: [semCampo] });
+  expect(resultado.data?.itens[0].precoCompraCentavos).toBeNull();
   expect(caminhos({ itens: [] })).toEqual(["itens"]);
   // null é o valor de um campo numérico apagado
   expect(caminhos({ descontoCentavos: null, taxaCentesimos: null })).toBeUndefined();

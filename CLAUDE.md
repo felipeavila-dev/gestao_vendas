@@ -2,12 +2,17 @@
 
 Sistema web para pequenas empresas gerenciarem compra e venda de produtos, estoque e despesas. O primeiro uso é em comércio de tecnologia (notebooks, computadores, consoles), mas o sistema deve servir a qualquer comércio: não fixe no código termos, categorias ou campos específicos de tecnologia.
 
-## Fase atual: 1 (interface com dados de teste)
+## Fase atual: 2 (banco de dados)
 
-1. **Interface (atual):** todas as telas navegáveis e responsivas, com dados de teste. Sem banco e sem autenticação real.
-2. **Banco de dados:** só começa depois que o usuário validar a interface.
+1. **Interface:** aprovada pelo usuário em 31/12/2026. Não mude telas sem pedido.
+2. **Banco de dados (atual):**
+   - [x] Estrutura, segurança e funções de venda em `supabase/migrations/`
+   - [ ] Projeto criado no Supabase e migrations aplicadas
+   - [x] Perfis de acesso e tela de equipe, com dados de teste
+   - [ ] Login, cadastro, convite da equipe e recuperação de senha com o Supabase Auth
+   - [ ] `lib/dados/` e imagens usando o Supabase no lugar dos dados de teste
 
-Não instale nem configure o Supabase na fase 1. Atualize esta seção quando a fase mudar.
+Atualize esta lista a cada passo.
 
 ## Tecnologias
 
@@ -30,7 +35,7 @@ Use as versões estáveis mais recentes ao criar o projeto.
 src/
   app/
     (auth)/login, cadastro, recuperar-senha, redefinir-senha
-    (app)/dashboard, produtos, categorias, despesas, vendas, relatorios, perfil
+    (app)/dashboard, produtos, categorias, despesas, vendas, relatorios, equipe, perfil
   components/
     ui/        # componentes do shadcn/ui
     ...        # componentes próprios, agrupados por funcionalidade
@@ -67,7 +72,19 @@ E-mail e senha, com link "Esqueci minha senha".
 
 A mensagem após o envio é a mesma, exista ou não uma conta com aquele e-mail. Na fase 1, o envio é simulado.
 
+### Perfis de acesso
+- **Administrador:** faz tudo. Quem cadastra a empresa é o primeiro administrador.
+- **Funcionário:** só registra vendas, consulta as próprias vendas (com comprovante) e gera relatório das próprias vendas. Não cancela vendas e não acessa dashboard, produtos, categorias, despesas nem equipe.
+- **O funcionário não vê preço de compra nem lucro**, em nenhuma tela ou PDF, e vende itens do catálogo só pelo preço cadastrado. No banco, ninguém lê `preco_compra_centavos` direto das tabelas (não use `select *` em `produtos` e `itens_venda`): administradores usam `custos_produtos()` e `custos_itens_venda()`.
+- **Custo pendente:** o item manual vendido por funcionário fica sem custo até um administrador informá-lo, uma única vez. É a única exceção à regra de não alterar vendas. Enquanto isso, a venda conta no total, mas não no lucro, e a tela avisa.
+- As regras valem no banco (políticas e funções). Esconder um botão na tela não é proteção.
+
+### Equipe (só administrador)
+Nome, e-mail e perfil. A pessoa recebe um convite por e-mail para criar a senha. Quem sai é desativado, nunca excluído, para manter o histórico. Ninguém muda o próprio perfil nem desativa o próprio acesso. O administrador vê o vendedor de cada venda.
+
 ### Cadastro da empresa
+O CNPJ é único: não pode haver duas empresas com o mesmo.
+
 Nome da empresa, CNPJ, nome do responsável (opcional), e-mail, logotipo (opcional), senha e confirmação de senha.
 
 ### Dashboard
@@ -170,9 +187,14 @@ Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 
 - Vendas e itens ficam em tabelas separadas (`vendas` e `itens_venda`).
 - Registrar a venda com seus itens e baixar o estoque acontecem na mesma transação (função no PostgreSQL). O mesmo vale para cancelar e devolver o estoque.
 - A recuperação de senha usa o fluxo do Supabase Auth.
-- Senhas ficam só no Supabase Auth. A chave `service_role` nunca vai para o cliente.
+- Senhas ficam só no Supabase Auth. A chave secreta (`service_role`) fica só no servidor e nunca vai para o cliente.
 - Valide os dados com Zod também no servidor.
 - Mudanças de esquema são feitas por migrations versionadas.
+- Nunca altere uma migration já aplicada no Supabase: crie outra. `supabase/estrutura.test.ts` aplica todas em um PostgreSQL em memória e testa isolamento, vendas e cancelamento.
+- O convite é feito no servidor, com a chave secreta, depois de conferir que quem convida é administrador; só então a pessoa entra em `usuarios`. Nunca use empresa ou perfil vindos de `user_metadata`, que o próprio usuário altera.
+- Vendas só são gravadas por `registrar_venda` e `cancelar_venda`. O usuário não tem permissão de alterar as tabelas diretamente.
+- A empresa é criada por um gatilho no cadastro do usuário, a partir de `nome_empresa`, `cnpj` e `responsavel` enviados no `signUp`.
+- Imagens ficam no bucket privado `imagens`, em `{empresa_id}/arquivo`.
 
 ## Verificação
 

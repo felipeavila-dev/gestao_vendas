@@ -1,4 +1,4 @@
-import type { FormaPagamento } from "@/types";
+import type { FormaPagamento, PerfilUsuario } from "@/types";
 
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const moedaCompacta = new Intl.NumberFormat("pt-BR", {
@@ -35,6 +35,9 @@ export function formatarCnpj(cnpj: string) {
 /** Remove acentos e caixa para buscas. */
 export const normalizar = (texto: string) =>
   texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export const rotuloPerfil = (perfil: PerfilUsuario) =>
+  perfil === "administrador" ? "Administrador" : "Funcionário";
 
 export const FORMAS_PAGAMENTO: { valor: FormaPagamento; rotulo: string }[] = [
   { valor: "pix", rotulo: "Pix" },

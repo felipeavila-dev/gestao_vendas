@@ -1,20 +1,28 @@
 "use client";
 
-import { ReceiptText } from "lucide-react";
+import { ReceiptText, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Confirmacao } from "@/components/comum/confirmacao";
 import { Listagem } from "@/components/comum/listagem";
 import { ValorLucro } from "@/components/comum/valores";
+import { useSessao } from "@/components/layout/sessao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { LinhaVenda } from "@/lib/calculos/relatorio";
 import { calcularVenda, usaMaquininha } from "@/lib/calculos/venda";
 import { cancelarVenda } from "@/lib/dados";
-import { formatarData, formatarDecimal, formatarMoeda, formatarPercentual, rotuloPagamento } from "@/lib/formatos";
+import {
+  formatarData,
+  formatarDecimal,
+  formatarMoeda,
+  formatarPercentual,
+  rotuloPagamento,
+} from "@/lib/formatos";
 import { cn } from "@/lib/utils";
 import type { Venda } from "@/types";
+import { InformarCusto } from "./informar-custo";
 import { DialogoComprovante } from "./dialogo-comprovante";
 
 const resumoItens = ({ itens }: Venda) =>
@@ -23,9 +31,15 @@ const resumoItens = ({ itens }: Venda) =>
     : `${itens[0].nome} + ${itens.length - 1} ${itens.length === 2 ? "item" : "itens"}`;
 
 const Cancelada = () => <Badge variant="secondary">Cancelada</Badge>;
+const CustoPendente = () => (
+  <Badge variant="outline" className="text-warning">
+    <TriangleAlert aria-hidden /> Custo pendente
+  </Badge>
+);
 
 /** Lista de vendas com detalhes, comprovante e cancelamento. */
 export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
+  const { administrador } = useSessao();
   const [abertaId, setAbertaId] = useState<string>();
   const [cancelando, setCancelando] = useState<Venda>();
   const [comprovante, setComprovante] = useState<Venda>();
@@ -47,13 +61,22 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
           <span className="lg:max-xl:hidden">Comprovante</span>
         </Button>
       )}
-      <Button variant="outline" size="sm" className="h-9 md:h-8" aria-label={`Ver venda ${v.numero}`} onClick={() => setAbertaId(v.id)}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-9 md:h-8"
+        aria-label={`Ver venda ${v.numero}`}
+        onClick={() => setAbertaId(v.id)}
+      >
         Ver
       </Button>
     </div>
   );
-  const lucro = ({ venda, valores }: LinhaVenda) =>
-    venda.status === "cancelada" ? <Cancelada /> : <ValorLucro centavos={valores.lucro} />;
+  const situacao = ({ venda, valores }: LinhaVenda) => {
+    if (venda.status === "cancelada") return <Cancelada />;
+    if (!administrador) return <Badge variant="outline">Concluída</Badge>;
+    return valores.lucro === null ? <CustoPendente /> : <ValorLucro centavos={valores.lucro} />;
+  };
   const total = ({ venda, valores }: LinhaVenda) => (
     <span className={cn(venda.status === "cancelada" && "text-muted-foreground line-through")}>
       {formatarMoeda(valores.total)}
@@ -65,7 +88,10 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
       <Listagem
         itens={itens}
         colunas={[
-          { titulo: "Data", celula: (l) => <span className="tabular-nums">{formatarData(l.venda.data)}</span> },
+          {
+            titulo: "Data",
+            celula: (l) => <span className="tabular-nums">{formatarData(l.venda.data)}</span>,
+          },
           {
             titulo: "Venda",
             celula: (l) => (
@@ -75,12 +101,15 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
                   Nº {l.venda.numero}
                   {l.venda.cliente && ` · ${l.venda.cliente}`}
                 </p>
+                {administrador && (
+                  <p className="text-xs text-muted-foreground">Vendedor: {l.venda.vendedorNome}</p>
+                )}
               </>
             ),
           },
           { titulo: "Pagamento", celula: (l) => rotuloPagamento(l.venda.formaPagamento) },
           { titulo: "Total", direita: true, celula: total },
-          { titulo: "Lucro", direita: true, celula: lucro },
+          { titulo: administrador ? "Lucro" : "Situação", direita: true, celula: situacao },
           { titulo: "Ações", direita: true, celula: (l) => acoes(l.venda) },
         ]}
         cartao={(l) => (
@@ -95,9 +124,10 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
                   {formatarData(l.venda.data)} · {rotuloPagamento(l.venda.formaPagamento)}
                 </p>
                 {l.venda.cliente && <p className="truncate">{l.venda.cliente}</p>}
+                {administrador && <p className="truncate">Vendedor: {l.venda.vendedorNome}</p>}
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                {lucro(l)}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                {situacao(l)}
                 {acoes(l.venda)}
               </div>
             </div>
@@ -106,7 +136,13 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
       />
       <Dialog open={Boolean(aberta)} onOpenChange={(a) => !a && setAbertaId(undefined)}>
         <DialogContent className="sm:max-w-lg">
-          {aberta && <DetalheVenda venda={aberta} aoCancelar={() => setCancelando(aberta)} />}
+          {aberta && (
+            <DetalheVenda
+              administrador={administrador}
+              venda={aberta}
+              aoCancelar={administrador ? () => setCancelando(aberta) : undefined}
+            />
+          )}
         </DialogContent>
       </Dialog>
       <DialogoComprovante venda={comprovante} aoFechar={() => setComprovante(undefined)} />
@@ -123,7 +159,15 @@ export function ListaVendas({ linhas }: { linhas: LinhaVenda[] }) {
   );
 }
 
-function DetalheVenda({ venda, aoCancelar }: { venda: Venda; aoCancelar: () => void }) {
+function DetalheVenda({
+  venda,
+  administrador,
+  aoCancelar,
+}: {
+  venda: Venda;
+  administrador: boolean;
+  aoCancelar?: () => void;
+}) {
   const valores = calcularVenda(venda);
   const cancelada = venda.status === "cancelada";
   return (
@@ -135,25 +179,32 @@ function DetalheVenda({ venda, aoCancelar }: { venda: Venda; aoCancelar: () => v
         <DialogDescription>
           {formatarData(venda.data)} · {rotuloPagamento(venda.formaPagamento)}
           {venda.cliente && ` · ${venda.cliente}`}
+          <span className="block">Vendedor: {venda.vendedorNome}</span>
         </DialogDescription>
       </DialogHeader>
       <ul className="divide-y rounded-lg border">
         {venda.itens.map((i) => (
-          <li key={i.id} className="flex justify-between gap-3 p-3">
-            <div className="min-w-0">
-              <p className="font-medium break-words">{i.nome}</p>
-              <p className="text-xs break-words text-muted-foreground">
-                {i.quantidade} × {formatarMoeda(i.precoVendaCentavos)}
-                {i.categoriaNome && ` · ${i.categoriaNome}`}
+          <li key={i.id} className="p-3">
+            <div className="flex justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium break-words">{i.nome}</p>
+                <p className="text-xs break-words text-muted-foreground">
+                  {i.quantidade} × {formatarMoeda(i.precoVendaCentavos)}
+                  {i.categoriaNome && ` · ${i.categoriaNome}`}
+                </p>
+                {i.descricao && <p className="text-xs break-words text-muted-foreground">{i.descricao}</p>}
+              </div>
+              <p className="whitespace-nowrap tabular-nums">
+                {formatarMoeda(i.precoVendaCentavos * i.quantidade)}
               </p>
-              {i.descricao && <p className="text-xs break-words text-muted-foreground">{i.descricao}</p>}
             </div>
-            <p className="whitespace-nowrap tabular-nums">{formatarMoeda(i.precoVendaCentavos * i.quantidade)}</p>
+            {administrador && !cancelada && i.precoCompraCentavos === null && <InformarCusto itemId={i.id} />}
           </li>
         ))}
       </ul>
       <ResumoValores
         valores={valores}
+        mostrarLucro={administrador}
         rotuloTaxa={
           !usaMaquininha(venda.formaPagamento)
             ? undefined
@@ -162,7 +213,7 @@ function DetalheVenda({ venda, aoCancelar }: { venda: Venda; aoCancelar: () => v
               : `Taxa da maquininha (${formatarDecimal(venda.taxaCentesimos)}%)`
         }
       />
-      {!cancelada && (
+      {!cancelada && aoCancelar && (
         <Button variant="destructive" onClick={aoCancelar}>
           Cancelar venda
         </Button>
@@ -173,9 +224,11 @@ function DetalheVenda({ venda, aoCancelar }: { venda: Venda; aoCancelar: () => v
 
 export function ResumoValores({
   valores,
+  mostrarLucro,
   rotuloTaxa,
 }: {
   valores: ReturnType<typeof calcularVenda>;
+  mostrarLucro: boolean;
   rotuloTaxa?: string;
 }) {
   const negativo = (v: number) => (v ? `− ${formatarMoeda(v)}` : formatarMoeda(0));
@@ -183,7 +236,9 @@ export function ResumoValores({
     ["Subtotal", formatarMoeda(valores.subtotal)],
     ["Desconto", negativo(valores.desconto)],
   ];
-  const custos: [string, string][] = [["Custo dos itens", negativo(valores.custo)]];
+  const custos: [string, string][] = [
+    ["Custo dos itens", valores.custo === null ? "Pendente" : negativo(valores.custo)],
+  ];
   if (rotuloTaxa) custos.push([rotuloTaxa, negativo(valores.taxa)]);
   const renderizar = ([rotulo, valor]: [string, string]) => (
     <div key={rotulo} className="flex justify-between gap-3 text-muted-foreground">
@@ -198,14 +253,24 @@ export function ResumoValores({
         <dt>Total</dt>
         <dd className="tabular-nums">{formatarMoeda(valores.total)}</dd>
       </div>
-      {custos.map(renderizar)}
-      <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
-        <dt>{valores.lucro < 0 ? "Prejuízo" : "Lucro"}</dt>
-        <dd className="text-right tabular-nums">
-          <ValorLucro centavos={valores.lucro} />{" "}
-          <span className="font-normal text-muted-foreground">({formatarPercentual(valores.lucroPercentual)})</span>
-        </dd>
-      </div>
+      {mostrarLucro && custos.map(renderizar)}
+      {mostrarLucro && (
+        <div className="flex justify-between gap-3 border-t pt-2 font-semibold">
+          <dt>{valores.lucro !== null && valores.lucro < 0 ? "Prejuízo" : "Lucro"}</dt>
+          <dd className="text-right tabular-nums">
+            {valores.lucro === null ? (
+              "Pendente"
+            ) : (
+              <>
+                <ValorLucro centavos={valores.lucro} />{" "}
+                <span className="font-normal text-muted-foreground">
+                  ({formatarPercentual(valores.lucroPercentual)})
+                </span>
+              </>
+            )}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

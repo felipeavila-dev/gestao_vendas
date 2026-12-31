@@ -1,13 +1,21 @@
 "use client";
 
-import { Info, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useState } from "react";
 
 import { Campo, SelectCategoria } from "@/components/comum/campos";
-import { CabecalhoPagina, Carregando, EstadoErro, EstadoVazio } from "@/components/comum/pagina";
+import {
+  Aviso,
+  AvisoCustoPendente,
+  CabecalhoPagina,
+  Carregando,
+  EstadoErro,
+  EstadoVazio,
+} from "@/components/comum/pagina";
 import { Indicador, ValorLucro } from "@/components/comum/valores";
 import { ListaDespesas } from "@/components/despesas/lista-despesas";
 import { GraficoPagamentos, GraficoPeriodo } from "@/components/graficos/graficos";
+import { useSessao } from "@/components/layout/sessao";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,7 +44,8 @@ const consultar = async () => {
 
 export function TelaRelatorios() {
   const { dados, erro, tentarNovamente } = useConsulta(consultar);
-  const [tipo, setTipo] = useState<TipoRelatorio>("completo");
+  const { administrador, usuario } = useSessao();
+  const [tipo, setTipo] = useState<TipoRelatorio>(administrador ? "completo" : "vendas");
   const [tipoPeriodo, setTipoPeriodo] = useState<TipoPeriodo>("mes");
   const [personalizado, setPersonalizado] = useState<Periodo>({ inicio: "", fim: "" });
   const [rascunho, setRascunho] = useState<Periodo>(personalizado);
@@ -45,9 +54,7 @@ export function TelaRelatorios() {
   const [forma, setForma] = useState<FormaPagamento>();
 
   const periodo =
-    tipoPeriodo === "personalizado" || !dados
-      ? personalizado
-      : periodoPredefinido(tipoPeriodo, dados.dia);
+    tipoPeriodo === "personalizado" || !dados ? personalizado : periodoPredefinido(tipoPeriodo, dados.dia);
 
   function escolherPeriodo(novo: TipoPeriodo) {
     setTipoPeriodo(novo);
@@ -83,20 +90,37 @@ export function TelaRelatorios() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Relatórios" descricao="Acompanhe os resultados por período." />
+      <CabecalhoPagina
+        titulo="Relatórios"
+        descricao={
+          administrador ? "Acompanhe os resultados por período." : "Acompanhe as suas vendas por período."
+        }
+      />
       <Card className="mb-5">
         <CardContent className="space-y-4">
-          <Tabs value={tipo} onValueChange={(v) => setTipo(v as TipoRelatorio)}>
-            <TabsList className="w-full sm:w-fit" aria-label="Tipo de relatório">
-              <TabsTrigger value="completo" className="sm:px-5">Completo</TabsTrigger>
-              <TabsTrigger value="vendas" className="sm:px-5">Vendas</TabsTrigger>
-              <TabsTrigger value="despesas" className="sm:px-5">Despesas</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {administrador && (
+            <Tabs value={tipo} onValueChange={(v) => setTipo(v as TipoRelatorio)}>
+              <TabsList className="w-full sm:w-fit" aria-label="Tipo de relatório">
+                <TabsTrigger value="completo" className="sm:px-5">
+                  Completo
+                </TabsTrigger>
+                <TabsTrigger value="vendas" className="sm:px-5">
+                  Vendas
+                </TabsTrigger>
+                <TabsTrigger value="despesas" className="sm:px-5">
+                  Despesas
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
             <Campo rotulo="Período">
               {(a) => (
-                <Select disabled={!dados} value={tipoPeriodo} onValueChange={(v) => escolherPeriodo(v as TipoPeriodo)}>
+                <Select
+                  disabled={!dados}
+                  value={tipoPeriodo}
+                  onValueChange={(v) => escolherPeriodo(v as TipoPeriodo)}
+                >
                   <SelectTrigger className="w-full" {...a}>
                     <SelectValue />
                   </SelectTrigger>
@@ -199,15 +223,17 @@ export function TelaRelatorios() {
               periodo={periodo}
               categoria={dados.categorias.find((c) => c.id === categoriaId)?.nome}
               formaPagamento={forma}
+              vendedor={administrador ? undefined : usuario.nome}
+              mostrarLucro={administrador}
             />
           </div>
           {tipo === "completo" && r.filtroDeVendaAtivo && (
-            <p className="flex gap-2 rounded-lg border bg-card p-3 text-sm">
-              <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <Aviso>
               Os filtros de categoria e pagamento valem só para as vendas. O lucro abaixo é o das vendas
               filtradas, sem descontar as despesas.
-            </p>
+            </Aviso>
           )}
+          {administrador && mostraVendas && <AvisoCustoPendente quantidade={r.custosPendentes} />}
           <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
             {mostraVendas && (
               <>
@@ -221,7 +247,7 @@ export function TelaRelatorios() {
             {tipo === "despesas" && (
               <Indicador rotulo="Quantidade de despesas">{r.despesas.length}</Indicador>
             )}
-            {tipo === "vendas" && (
+            {tipo === "vendas" && administrador && (
               <Indicador rotulo={r.lucroVendas < 0 ? "Prejuízo das vendas" : "Lucro das vendas"}>
                 <ValorLucro centavos={r.lucroVendas} />
               </Indicador>
@@ -229,7 +255,8 @@ export function TelaRelatorios() {
             {tipo === "completo" && (
               <Indicador
                 rotulo={
-                  (r.resultado < 0 ? "Prejuízo" : "Lucro") + (r.filtroDeVendaAtivo ? " das vendas" : " do período")
+                  (r.resultado < 0 ? "Prejuízo" : "Lucro") +
+                  (r.filtroDeVendaAtivo ? " das vendas" : " do período")
                 }
               >
                 <ValorLucro centavos={r.resultado} />

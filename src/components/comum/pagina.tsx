@@ -1,4 +1,4 @@
-import { CircleAlert, type LucideIcon } from "lucide-react";
+import { CircleAlert, Info, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +30,26 @@ export function Carregando() {
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
     </div>
+  );
+}
+
+export function Aviso({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex gap-2 rounded-lg border bg-card p-3 text-sm">
+      <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Explica por que o lucro mostrado está incompleto. */
+export function AvisoCustoPendente({ quantidade }: { quantidade: number }) {
+  if (!quantidade) return null;
+  return (
+    <Aviso>
+      {quantidade === 1 ? "1 venda está" : `${quantidade} vendas estão`} com custo pendente e não{" "}
+      {quantidade === 1 ? "entra" : "entram"} no lucro. Abra a venda e informe o preço de compra.
+    </Aviso>
   );
 }
 

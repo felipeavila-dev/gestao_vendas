@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { calcularParteDaVenda, calcularVenda, ratear } from "./venda";
 
-const item = (compra: number, venda: number, quantidade = 1, categoriaId = "a") => ({
+const item = (compra: number | null, venda: number, quantidade = 1, categoriaId = "a") => ({
   precoCompraCentavos: compra,
   precoVendaCentavos: venda,
   quantidade,
@@ -38,6 +38,12 @@ describe("calcularVenda", () => {
   it("devolve percentual nulo quando o custo é zero", () => {
     expect(calcularVenda({ ...credito, itens: [item(0, 20000)] }).lucroPercentual).toBeNull();
   });
+  it("não calcula lucro com custo desconhecido", () => {
+    const itens = [item(null, 5000), item(100, 5000, 1, "b")];
+    expect(calcularVenda({ ...credito, itens })).toMatchObject({ total: 0, custo: null, lucro: null });
+    const parte = calcularParteDaVenda({ ...credito, itens }, (i) => i.categoriaId === "b");
+    expect(parte.custo).toBe(100);
+  });
   it("arredonda a taxa para o centavo", () => {
     const r = calcularVenda({ ...credito, descontoCentavos: 0, taxaCentesimos: 349, itens: [item(0, 9999)] });
     expect(r.taxa).toBe(349);
@@ -58,7 +64,7 @@ describe("rateio", () => {
     const partes = ["a", "b", "c"].map((c) => calcularParteDaVenda(venda, (i) => i.categoriaId === c));
     const inteira = calcularVenda(venda);
     for (const campo of ["total", "taxa", "custo", "lucro", "desconto"] as const) {
-      expect(partes.reduce((t, p) => t + p[campo], 0)).toBe(inteira[campo]);
+      expect(partes.reduce((t, p) => t + p[campo]!, 0)).toBe(inteira[campo]);
     }
   });
 });

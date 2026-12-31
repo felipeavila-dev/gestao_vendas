@@ -5,7 +5,7 @@ import { ptBR } from "date-fns/locale";
 import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
 
-import { CabecalhoPagina, Carregando, EstadoErro, EstadoVazio } from "@/components/comum/pagina";
+import { AvisoCustoPendente, CabecalhoPagina, Carregando, EstadoErro, EstadoVazio } from "@/components/comum/pagina";
 import { Indicador, ValorLucro } from "@/components/comum/valores";
 import { GraficoPagamentos, GraficoPeriodo } from "@/components/graficos/graficos";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,9 @@ export function TelaDashboard() {
         >
           <ValorLucro centavos={resumo.resultado} />
         </Indicador>
+      </div>
+      <div className="mt-4 empty:hidden">
+        <AvisoCustoPendente quantidade={resumo.custosPendentes} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
         <GraficoPeriodo titulo="Vendas e despesas" serie={resumo.serie} className="lg:col-span-3" />

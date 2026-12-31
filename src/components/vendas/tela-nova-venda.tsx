@@ -15,14 +15,9 @@ import {
 } from "react-hook-form";
 import { toast } from "sonner";
 
-import {
-  Campo,
-  InputDecimal,
-  InputInteiro,
-  InputMoeda,
-  SelectCategoria,
-} from "@/components/comum/campos";
+import { Campo, InputDecimal, InputInteiro, InputMoeda, SelectCategoria } from "@/components/comum/campos";
 import { CabecalhoPagina, Carregando, EstadoErro } from "@/components/comum/pagina";
+import { useSessao } from "@/components/layout/sessao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +31,7 @@ import { calcularVenda, usaMaquininha } from "@/lib/calculos/venda";
 import { listarCategorias, listarProdutos, mensagemDeErro, registrarVenda } from "@/lib/dados";
 import { hoje } from "@/lib/datas";
 import { FORMAS_PAGAMENTO } from "@/lib/formatos";
-import { vendaSchema, type VendaForm } from "@/lib/validacoes";
+import { criarVendaSchema, type VendaForm } from "@/lib/validacoes";
 import type { Categoria, Produto } from "@/types";
 import { ResumoValores } from "./lista-vendas";
 import { SeletorCatalogo } from "./seletor-catalogo";
@@ -79,9 +74,10 @@ export function TelaNovaVenda() {
 
 function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; categorias: Categoria[] }) {
   const router = useRouter();
+  const { administrador } = useSessao();
   const [catalogoAberto, setCatalogoAberto] = useState(false);
   const { register, control, handleSubmit, getValues, setValue, formState } = useForm<VendaForm>({
-    resolver: zodResolver(vendaSchema),
+    resolver: zodResolver(criarVendaSchema(administrador)),
     defaultValues: { itens: [], taxaRepassada: false, data: hoje(), cliente: "" },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "itens" });
@@ -131,7 +127,7 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
           nome: i.nome,
           descricao: i.descricao,
           categoriaId: i.categoriaId,
-          precoCompraCentavos: i.precoCompraCentavos,
+          precoCompraCentavos: i.precoCompraCentavos ?? null,
           precoVendaCentavos: i.precoVendaCentavos,
           quantidade: i.quantidade,
         })),
@@ -152,7 +148,11 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
   const erroItens = errors.itens?.root?.message ?? errors.itens?.message;
 
   return (
-    <form noValidate onSubmit={handleSubmit(enviar)} className="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
+    <form
+      noValidate
+      onSubmit={handleSubmit(enviar)}
+      className="grid items-start gap-5 lg:grid-cols-[1fr_20rem]"
+    >
       <div className="min-w-0 space-y-5">
         <Card>
           <CardHeader>
@@ -162,7 +162,12 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="outline" className="h-12 md:h-12" onClick={() => setCatalogoAberto(true)}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 md:h-12"
+                onClick={() => setCatalogoAberto(true)}
+              >
                 <BookOpen /> Catálogo
               </Button>
               <Button type="button" variant="outline" className="h-12 md:h-12" onClick={adicionarManual}>
@@ -184,6 +189,7 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
                 key={campo.id}
                 indice={i}
                 item={campo}
+                administrador={administrador}
                 control={control}
                 register={register}
                 erros={errors.itens?.[i]}
@@ -249,7 +255,9 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
                 <Campo
                   rotulo="Taxa da maquininha"
                   erro={errors.taxaCentesimos?.message}
-                  ajuda={valores.taxaRepassada ? "O cliente paga a taxa, então ela não reduz o lucro." : undefined}
+                  ajuda={
+                    valores.taxaRepassada ? "O cliente paga a taxa, então ela não reduz o lucro." : undefined
+                  }
                 >
                   {(a) => (
                     <Controller
@@ -289,13 +297,16 @@ function FormularioVenda({ produtos, categorias }: { produtos: Produto[]; catego
         <CardContent className="space-y-5">
           <ResumoValores
             valores={calcularParcial(valores)}
+            mostrarLucro={administrador}
             rotuloTaxa={naMaquininha ? "Taxa da maquininha" : undefined}
           />
           <Button type="submit" className="h-11 w-full md:h-11" disabled={isSubmitting}>
             {isSubmitting ? "Registrando…" : "Registrar venda"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Depois de registrada, a venda pode ser cancelada, mas não editada.
+            {administrador
+              ? "Depois de registrada, a venda pode ser cancelada, mas não editada."
+              : "Depois de registrada, só um administrador pode cancelar a venda."}
           </p>
         </CardContent>
       </Card>
@@ -315,6 +326,7 @@ type ErrosItem = Partial<Record<keyof VendaForm["itens"][number], { message?: st
 function ItemFormulario({
   indice,
   item,
+  administrador,
   control,
   register,
   erros,
@@ -323,6 +335,7 @@ function ItemFormulario({
 }: {
   indice: number;
   item: VendaForm["itens"][number];
+  administrador: boolean;
   control: Control<VendaForm>;
   register: UseFormRegister<VendaForm>;
   erros?: ErrosItem;
@@ -330,6 +343,8 @@ function ItemFormulario({
   aoRemover: () => void;
 }) {
   const manual = item.origem === "manual";
+  // O funcionário vende os itens do catálogo pelo preço cadastrado.
+  const precoFixo = !administrador && !manual;
   const base = `itens.${indice}` as const;
   const categoria = categorias.find((c) => c.id === item.categoriaId)?.nome;
   return (
@@ -343,12 +358,20 @@ function ItemFormulario({
             <>
               <p className="font-medium break-words">{item.nome}</p>
               <p className="text-xs text-muted-foreground">
-                {[categoria, item.descricao, `${item.estoqueDisponivel} em estoque`].filter(Boolean).join(" · ")}
+                {[categoria, item.descricao, `${item.estoqueDisponivel} em estoque`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </>
           )}
         </div>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remover item ${indice + 1}`} onClick={aoRemover}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remover item ${indice + 1}`}
+          onClick={aoRemover}
+        >
           <Trash2 />
         </Button>
       </div>
@@ -364,7 +387,12 @@ function ItemFormulario({
                   control={control}
                   name={`${base}.categoriaId`}
                   render={({ field }) => (
-                    <SelectCategoria {...a} categorias={categorias} value={field.value} onChange={field.onChange} />
+                    <SelectCategoria
+                      {...a}
+                      categorias={categorias}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
                   )}
                 />
               )}
@@ -376,21 +404,30 @@ function ItemFormulario({
         </>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Campo rotulo="Preço de compra" erro={erros?.precoCompraCentavos?.message}>
-          {(a) => (
-            <Controller
-              control={control}
-              name={`${base}.precoCompraCentavos`}
-              render={({ field }) => <InputMoeda {...a} {...field} />}
-            />
-          )}
-        </Campo>
+        {administrador && (
+          <Campo rotulo="Preço de compra" erro={erros?.precoCompraCentavos?.message}>
+            {(a) => (
+              <Controller
+                control={control}
+                name={`${base}.precoCompraCentavos`}
+                render={({ field }) => <InputMoeda {...a} {...field} />}
+              />
+            )}
+          </Campo>
+        )}
         <Campo rotulo="Preço de venda" erro={erros?.precoVendaCentavos?.message}>
           {(a) => (
             <Controller
               control={control}
               name={`${base}.precoVendaCentavos`}
-              render={({ field }) => <InputMoeda {...a} {...field} />}
+              render={({ field }) => (
+                <InputMoeda
+                  {...a}
+                  {...field}
+                  readOnly={precoFixo}
+                  className={precoFixo ? "bg-muted" : undefined}
+                />
+              )}
             />
           )}
         </Campo>

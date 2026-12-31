@@ -5,7 +5,15 @@ import type { PontoSerie, Relatorio } from "@/lib/calculos/relatorio";
 import type { Periodo } from "@/lib/datas";
 import { formatarData, formatarMoedaCompacta, rotuloPagamento } from "@/lib/formatos";
 import type { Empresa, FormaPagamento } from "@/types";
-import { CORES, criarDocumento, escreverCabecalho, fimDaTabela, limparTexto, moedaPdf, paraArquivo } from "./base";
+import {
+  CORES,
+  criarDocumento,
+  escreverCabecalho,
+  fimDaTabela,
+  limparTexto,
+  moedaPdf,
+  paraArquivo,
+} from "./base";
 
 export type TipoRelatorio = "completo" | "vendas" | "despesas";
 export interface OpcoesRelatorio {
@@ -15,6 +23,10 @@ export interface OpcoesRelatorio {
   empresa: Empresa;
   categoria?: string;
   formaPagamento?: FormaPagamento;
+  /** Preenchido quando o relatório tem só as vendas de uma pessoa. */
+  vendedor?: string;
+  /** Falso para funcionários. */
+  mostrarLucro: boolean;
 }
 
 const MARGEM = 14;
@@ -27,7 +39,7 @@ const textoPeriodo = ({ inicio, fim }: Periodo) =>
   inicio === fim ? formatarData(inicio) : `${formatarData(inicio)} a ${formatarData(fim)}`;
 
 export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
-  const { tipo, relatorio: r, periodo, empresa, categoria, formaPagamento } = opcoes;
+  const { tipo, relatorio: r, periodo, empresa, categoria, formaPagamento, vendedor, mostrarLucro } = opcoes;
   const comVendas = tipo !== "despesas";
   const comDespesas = tipo !== "vendas";
   const doc = criarDocumento("a4", `${TITULOS[tipo]} - ${textoPeriodo(periodo)}`, empresa);
@@ -35,10 +47,17 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
   const limite = doc.internal.pageSize.getHeight() - MARGEM - 6;
   let y = await escreverCabecalho(doc, empresa, MARGEM);
 
-  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...CORES.texto);
+  doc
+    .setFont("helvetica", "bold")
+    .setFontSize(15)
+    .setTextColor(...CORES.texto);
   doc.text(TITULOS[tipo], MARGEM, y);
-  doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(...CORES.suave);
+  doc
+    .setFont("helvetica", "normal")
+    .setFontSize(9.5)
+    .setTextColor(...CORES.suave);
   const linhas = [`Período: ${textoPeriodo(periodo)}`];
+  if (vendedor) linhas.push(`Vendedor: ${limparTexto(vendedor)}`);
   if (comVendas) {
     linhas.push(
       `Categoria: ${limparTexto(categoria ?? "Todas")}   |   Forma de pagamento: ${
@@ -47,7 +66,12 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
     );
   }
   if (tipo === "completo" && r.filtroDeVendaAtivo) {
-    linhas.push("Os filtros valem só para as vendas. O lucro é o das vendas filtradas, sem descontar as despesas.");
+    linhas.push(
+      "Os filtros valem só para as vendas. O lucro é o das vendas filtradas, sem descontar as despesas.",
+    );
+  }
+  if (comVendas && mostrarLucro && r.custosPendentes) {
+    linhas.push(`Vendas com custo pendente, fora do lucro: ${r.custosPendentes}`);
   }
   const quebradas = linhas.flatMap((l) => doc.splitTextToSize(l, largura) as string[]);
   doc.text(quebradas, MARGEM, y + 6, { lineHeightFactor: 1.4 });
@@ -62,33 +86,53 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
         ] as [string, string][])
       : []),
     ...(comDespesas ? ([["Total de despesas", moedaPdf(r.totalDespesas)]] as [string, string][]) : []),
-    comVendas
-      ? [
-          `${lucro < 0 ? "Prejuízo" : "Lucro"} ${tipo === "completo" && !r.filtroDeVendaAtivo ? "do período" : "das vendas"}`,
-          moedaPdf(lucro),
-        ]
-      : ["Quantidade de despesas", String(r.despesas.length)],
+    ...((comVendas
+      ? mostrarLucro
+        ? [
+            [
+              `${lucro < 0 ? "Prejuízo" : "Lucro"} ${tipo === "completo" && !r.filtroDeVendaAtivo ? "do período" : "das vendas"}`,
+              moedaPdf(lucro),
+            ],
+          ]
+        : []
+      : [["Quantidade de despesas", String(r.despesas.length)]]) as [string, string][]),
   ];
   const caixa = (largura - 4 * (indicadores.length - 1)) / indicadores.length;
   indicadores.forEach(([rotulo, valor], i) => {
     const x = MARGEM + i * (caixa + 4);
     doc.setFillColor(...CORES.fundo).roundedRect(x, y, caixa, 17, 2, 2, "F");
-    doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...CORES.suave).text(rotulo, x + 3, y + 6);
-    doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...CORES.texto).text(valor, x + 3, y + 13);
+    doc
+      .setFont("helvetica", "normal")
+      .setFontSize(8.5)
+      .setTextColor(...CORES.suave)
+      .text(rotulo, x + 3, y + 6);
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(12)
+      .setTextColor(...CORES.texto)
+      .text(valor, x + 3, y + 13);
   });
   y += 26;
 
   const series = (["vendas", "despesas"] as const).filter((s) => (s === "vendas" ? comVendas : comDespesas));
-  if (r.serie.some((p) => series.some((s) => p[s] > 0))) y = desenharGrafico(doc, r.serie, series, y, largura);
+  if (r.serie.some((p) => series.some((s) => p[s] > 0)))
+    y = desenharGrafico(doc, r.serie, series, y, largura);
 
   const titulo = (texto: string, vazio: boolean) => {
     if (y + 26 > limite) {
       doc.addPage();
       y = MARGEM + 4;
     }
-    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(...CORES.texto).text(texto, MARGEM, y);
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(11)
+      .setTextColor(...CORES.texto)
+      .text(texto, MARGEM, y);
     if (vazio) {
-      doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...CORES.suave);
+      doc
+        .setFont("helvetica", "normal")
+        .setFontSize(9)
+        .setTextColor(...CORES.suave);
       doc.text("Nenhum registro neste período.", MARGEM, y + 6);
       y += 16;
     }
@@ -101,7 +145,13 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
       rowPageBreak: "avoid",
       head: [head],
       body,
-      styles: { font: "helvetica", fontSize: 8.5, textColor: CORES.texto, lineColor: CORES.linha, lineWidth: { bottom: 0.2 } },
+      styles: {
+        font: "helvetica",
+        fontSize: 8.5,
+        textColor: CORES.texto,
+        lineColor: CORES.linha,
+        lineWidth: { bottom: 0.2 },
+      },
       headStyles: { fillColor: CORES.fundo },
       didParseCell: ({ column, cell }) => {
         if (direita.includes(column.index)) cell.styles.halign = "right";
@@ -123,7 +173,7 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
     titulo("Vendas do período", !r.linhas.length);
     if (r.linhas.length) {
       tabela(
-        ["Data", "Nº", "Itens", "Cliente", "Pagamento", "Total", "Lucro"],
+        ["Data", "Nº", "Itens", "Cliente", "Pagamento", "Total", mostrarLucro ? "Lucro" : "Situação"],
         r.linhas.map(({ venda: v, valores }) => [
           formatarData(v.data),
           String(v.numero),
@@ -131,13 +181,30 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
           limparTexto(v.cliente ?? "") || "-",
           rotuloPagamento(v.formaPagamento),
           moedaPdf(valores.total),
-          v.status === "cancelada" ? "Cancelada" : moedaPdf(valores.lucro),
+          v.status === "cancelada"
+            ? "Cancelada"
+            : !mostrarLucro
+              ? "Concluída"
+              : valores.lucro === null
+                ? "Pendente"
+                : moedaPdf(valores.lucro),
         ]),
         [5, 6],
-        { columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 10 }, 4: { cellWidth: 21 }, 5: { cellWidth: 26 }, 6: { cellWidth: 25 } } },
+        {
+          columnStyles: {
+            0: { cellWidth: 20 },
+            1: { cellWidth: 10 },
+            4: { cellWidth: 21 },
+            5: { cellWidth: 26 },
+            6: { cellWidth: 25 },
+          },
+        },
       );
       if (r.linhas.some((l) => l.venda.status === "cancelada")) {
-        doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...CORES.suave);
+        doc
+          .setFont("helvetica", "normal")
+          .setFontSize(8)
+          .setTextColor(...CORES.suave);
         doc.text("Vendas canceladas não entram nos totais.", MARGEM, y - 6);
         y += 4;
       }
@@ -167,7 +234,11 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
     timeStyle: "short",
   });
   for (let p = 1; p <= paginas; p++) {
-    doc.setPage(p).setFont("helvetica", "normal").setFontSize(8).setTextColor(...CORES.suave);
+    doc
+      .setPage(p)
+      .setFont("helvetica", "normal")
+      .setFontSize(8)
+      .setTextColor(...CORES.suave);
     const base = doc.internal.pageSize.getHeight() - MARGEM + 4;
     doc.text(`Gerado em ${geradoEm}`, MARGEM, base);
     doc.text(`Página ${p} de ${paginas}`, MARGEM + largura, base, { align: "right" });
@@ -183,7 +254,10 @@ function desenharGrafico(
   largura: number,
 ) {
   const nomes = { vendas: "Vendas", despesas: "Despesas" };
-  doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(...CORES.texto);
+  doc
+    .setFont("helvetica", "bold")
+    .setFontSize(11)
+    .setTextColor(...CORES.texto);
   doc.text(series.map((s, i) => (i ? nomes[s].toLowerCase() : nomes[s])).join(" e "), MARGEM, y);
   doc.setFont("helvetica", "normal").setFontSize(8);
   if (series.length > 1) {
@@ -203,7 +277,10 @@ function desenharGrafico(
   const potencia = 10 ** Math.floor(Math.log10(maior / 4));
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * potencia).find((v) => maior / v <= 4)!;
   const divisoes = Math.ceil(maior / passo);
-  doc.setLineWidth(0.2).setDrawColor(...CORES.linha).setTextColor(...CORES.suave);
+  doc
+    .setLineWidth(0.2)
+    .setDrawColor(...CORES.linha)
+    .setTextColor(...CORES.suave);
   for (let i = 0; i <= divisoes; i++) {
     const py = base - (altura * i) / divisoes;
     doc.line(esquerda, py, MARGEM + largura, py);

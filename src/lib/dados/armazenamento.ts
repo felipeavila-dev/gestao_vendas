@@ -1,7 +1,7 @@
 // Fase 1: os dados de teste ficam no navegador. Na fase 2, este arquivo dá lugar ao Supabase.
 import { criarBancoMock, type BancoMock } from "@/lib/mocks";
 
-const CHAVE = "gestao-vendas:dados-de-teste:v1";
+const CHAVE = "gestao-vendas:dados-de-teste:v2";
 const EVENTO = "gestao-vendas:dados-alterados";
 const espera = () => new Promise((resolve) => setTimeout(resolve, 200));
 
@@ -17,6 +17,14 @@ function carregar(): BancoMock {
   const novo = criarBancoMock();
   localStorage.setItem(CHAVE, JSON.stringify(novo));
   return novo;
+}
+
+export const usuarioAtual = (banco: BancoMock) =>
+  banco.usuarios.find((u) => u.id === banco.usuarioAtualId)!;
+export const ehAdministrador = (banco: BancoMock) => usuarioAtual(banco).perfil === "administrador";
+/** Repete no teste o que as políticas do banco garantem na fase 2. */
+export function exigirAdministrador(banco: BancoMock) {
+  if (!ehAdministrador(banco)) throw new ErroDados("Só administradores podem fazer isso.");
 }
 
 export async function ler<T>(seleciona: (banco: BancoMock) => T): Promise<T> {
