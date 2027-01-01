@@ -220,6 +220,7 @@ npm run build
 - Variáveis em `.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`.
 - `lib/dados/` fala com o Supabase; depois de gravar, avisa as telas, que se atualizam pelo hook `useConsulta`.
 - O que exige a chave secreta fica em `lib/servidor/acoes.ts`. `src/proxy.ts` renova a sessão e protege as rotas.
+- `vercel.json` agenda uma consulta diária em `/api/manter-ativo` (09:00 UTC) para o Supabase gratuito não pausar o projeto. Só roda no site publicado na Vercel.
 - Os dados de teste de `lib/mocks/` não são mais usados pelas telas.
 - Não leia a data atual durante a renderização: as páginas são geradas no build e a data ficaria congelada. Leia ao carregar os dados.
 - O Next.js instalado pode diferir do que você conhece. Siga o `AGENTS.md`.
