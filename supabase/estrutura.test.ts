@@ -289,3 +289,12 @@ it("a senha do funcionário só muda com autorização do administrador", async 
   await db.query(trocar, ["y", F]);
   await falha(trocar, ["z", F], "Só o administrador"); // a autorização vale uma vez
 });
+
+it("o reset do banco apaga todos os dados", async () => {
+  await registrar(venda([item(await novoProduto(2))]));
+  await db.exec("reset role");
+  await db.exec(readFileSync(new URL("../scripts/reset-banco.sql", import.meta.url), "utf8"));
+  for (const t of ["empresas", "usuarios", "produtos", "vendas", "itens_venda", "auth.users"]) {
+    expect((await db.query(`select 1 from ${t}`)).rows, t).toEqual([]);
+  }
+});

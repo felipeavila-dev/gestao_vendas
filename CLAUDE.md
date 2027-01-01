@@ -209,6 +209,8 @@ npm test
 npm run build
 ```
 
+`npm run reset-banco` apaga **todos** os dados do projeto Supabase (pede confirmação). Só o usuário o executa.
+
 ## Notas de desenvolvimento
 
 - Variáveis em `.env.local`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`.
