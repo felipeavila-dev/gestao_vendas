@@ -294,7 +294,50 @@ it("o reset do banco apaga todos os dados", async () => {
   await registrar(venda([item(await novoProduto(2))]));
   await db.exec("reset role");
   await db.exec(readFileSync(new URL("../scripts/reset-banco.sql", import.meta.url), "utf8"));
-  for (const t of ["empresas", "usuarios", "produtos", "vendas", "itens_venda", "auth.users"]) {
+  for (const t of ["empresas", "usuarios", "produtos", "vendas", "itens_venda", "compras", "auth.users"]) {
     expect((await db.query(`select 1 from ${t}`)).rows, t).toEqual([]);
   }
+});
+
+it("registra compras no cadastro e na reposição, mas não em vendas e cancelamentos", async () => {
+  const total = async () => Number((await um<{ t: string }>(
+    "select coalesce(sum(quantidade * custo_unitario_centavos), 0) as t from compras")).t);
+  const p = await novoProduto(5); // custo 1000
+  expect(await total()).toBe(5000);
+  const v = await registrar(venda([item(p, 2)]));
+  await db.query("select cancelar_venda($1)", [v]);
+  await registrar(venda([item(p, 1)]));
+  expect(await total()).toBe(5000);
+  await db.query("update produtos set quantidade = quantidade + 3, preco_compra_centavos = 2000 where id = $1", [p]);
+  expect(await total()).toBe(11000);
+  // Correção para menos desfaz o lançamento mais recente.
+  await db.query("update produtos set quantidade = quantidade - 2 where id = $1", [p]);
+  expect(await total()).toBe(7000);
+
+  await falha("delete from compras", [], /permission denied/);
+  await entrar(F);
+  expect((await db.query("select id from compras")).rows).toEqual([]);
+  await entrar(B);
+  expect((await db.query("select id from compras")).rows).toEqual([]);
+});
+
+it("excluir o produto desfaz só o que ainda não foi vendido", async () => {
+  const p = await novoProduto(4);
+  await registrar(venda([item(p, 3)]));
+  await db.query("delete from produtos where id = $1", [p]);
+  expect((await db.query("select quantidade from compras")).rows).toEqual([{ quantidade: 3 }]);
+});
+
+it("a data da compra define o mês e pode ser corrigida", async () => {
+  const p = await novoProduto(2);
+  const datas = async () => (await db.query<{ data: string; quantidade: number }>(
+    "select data::text, quantidade from compras order by criado_em")).rows;
+  await db.query("update produtos set data_compra = '2020-03-10' where id = $1", [p]);
+  expect(await datas()).toEqual([{ data: "2020-03-10", quantidade: 2 }]);
+  await db.query("update produtos set quantidade = 5, data_compra = '2020-04-01' where id = $1", [p]);
+  expect(await datas()).toEqual([{ data: "2020-03-10", quantidade: 2 }, { data: "2020-04-01", quantidade: 3 }]);
+  await falha("update produtos set data_compra = '2999-01-01' where id = $1", [p], "futura");
+  // Lançado neste mês com data antiga: a correção de estoque ainda alcança.
+  await db.query("update produtos set quantidade = 4 where id = $1", [p]);
+  expect((await datas())[1].quantidade).toBe(2);
 });

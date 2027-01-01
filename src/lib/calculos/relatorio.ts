@@ -2,7 +2,7 @@ import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { dentroDoPeriodo, somarDias, type Periodo } from "@/lib/datas";
-import type { Despesa, FormaPagamento, Venda } from "@/types";
+import type { Compra, Despesa, FormaPagamento, Venda } from "@/types";
 import { calcularParteDaVenda, calcularVenda, type ValoresVenda } from "./venda";
 
 export interface LinhaVenda {
@@ -18,9 +18,17 @@ export interface Relatorio {
   /** Inclui as canceladas, que não entram em nenhum total. */
   linhas: LinhaVenda[];
   despesas: Despesa[];
+  /** Estoque comprado e itens manuais vendidos no período. */
+  compras: Compra[];
   quantidadeVendas: number;
   totalVendas: number;
   totalDespesas: number;
+  /** Soma de `compras`. Não entra no lucro nem segue os filtros de venda. */
+  totalCompras: number;
+  /** Taxas da maquininha pagas pela empresa; as repassadas ao cliente não contam. */
+  totalTaxas: number;
+  /** Dinheiro do período: vendas − compras − despesas − taxas. Nulo com filtro de venda. */
+  saldo: number | null;
   /** Não inclui as vendas com custo pendente. */
   lucroVendas: number;
   custosPendentes: number;
@@ -34,6 +42,7 @@ export interface Relatorio {
 interface Entrada {
   vendas: Venda[];
   despesas: Despesa[];
+  compras?: Compra[];
   periodo: Periodo;
   categoriaId?: string;
   formaPagamento?: FormaPagamento;
@@ -42,6 +51,7 @@ interface Entrada {
 export function montarRelatorio({
   vendas,
   despesas,
+  compras = [],
   periodo,
   categoriaId,
   formaPagamento,
@@ -67,6 +77,29 @@ export function montarRelatorio({
   const totalDespesas = despesasDoPeriodo.reduce((t, d) => t + d.valorCentavos, 0);
   const filtroDeVendaAtivo = Boolean(categoriaId || formaPagamento);
 
+  // O item manual é comprado para aquela venda: conta na data dela.
+  const manuais: Compra[] = vendas
+    .filter((v) => v.status === "concluida")
+    .flatMap((v) =>
+      v.itens
+        .filter((i) => i.origem === "manual" && i.precoCompraCentavos !== null)
+        .map((i) => ({
+          id: i.id,
+          data: v.data,
+          nome: i.nome,
+          quantidade: i.quantidade,
+          custoUnitarioCentavos: i.precoCompraCentavos!,
+          valorCentavos: i.precoCompraCentavos! * i.quantidade,
+          manual: true,
+        })),
+    );
+  const comprasDoPeriodo = [...compras, ...manuais]
+    .filter((c) => dentroDoPeriodo(c.data, periodo))
+    .sort((a, b) => b.data.localeCompare(a.data) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const totalCompras = comprasDoPeriodo.reduce((t, c) => t + c.valorCentavos, 0);
+
+  const totalTaxas = validas.reduce((t, l) => t + l.valores.taxa, 0);
+
   const formas = new Map<FormaPagamento, number>();
   for (const { venda, valores } of validas) {
     formas.set(venda.formaPagamento, (formas.get(venda.formaPagamento) ?? 0) + valores.total);
@@ -75,9 +108,14 @@ export function montarRelatorio({
   return {
     linhas,
     despesas: despesasDoPeriodo,
+    compras: comprasDoPeriodo,
     quantidadeVendas: validas.length,
     totalVendas,
     totalDespesas,
+    totalCompras,
+    totalTaxas,
+    // Compras e despesas não seguem os filtros; misturá-las com vendas filtradas enganaria.
+    saldo: filtroDeVendaAtivo ? null : totalVendas - totalCompras - totalDespesas - totalTaxas,
     lucroVendas,
     custosPendentes: validas.filter((l) => l.valores.lucro === null).length,
     resultado: filtroDeVendaAtivo ? lucroVendas : lucroVendas - totalDespesas,

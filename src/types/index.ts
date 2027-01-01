@@ -38,6 +38,20 @@ export interface Produto {
   precoCompraCentavos: number | null;
   precoVendaCentavos: number;
   quantidade: number;
+  /** Dia da última compra, no formato yyyy-MM-dd. */
+  dataCompra?: string;
+}
+
+/** Entrada de produtos no estoque, ou item manual comprado para uma venda. */
+export interface Compra {
+  id: string;
+  /** Dia no formato yyyy-MM-dd. */
+  data: string;
+  nome: string;
+  quantidade: number;
+  custoUnitarioCentavos: number;
+  valorCentavos: number;
+  manual?: boolean;
 }
 
 export interface Despesa {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { descontoMaximoFuncionario, LIMITE_DESCONTO_FUNCIONARIO, usaMaquininha } from "@/lib/calculos/venda";
+import { hoje } from "@/lib/datas";
 import { cnpjValido } from "./cnpj";
 
 const texto = (mensagem: string) => z.string().trim().min(1, mensagem);
@@ -68,6 +69,7 @@ const camposProduto = {
   categoriaId: z.string().optional(),
   precoCompraCentavos: dinheiro("Informe o preço de compra"),
   precoVendaCentavos: dinheiroPositivo("Informe o preço de venda"),
+  dataCompra: data.refine((d) => d <= hoje(), "A data não pode ser futura"),
 };
 export const produtoSchema = z.object({ ...camposProduto, quantidade });
 /** Na edição o estoque pode ser zero, pois as vendas podem ter esgotado o produto. */

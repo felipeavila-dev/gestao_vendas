@@ -90,12 +90,15 @@ Nome da empresa, CNPJ, nome do responsável (opcional), e-mail, logotipo (opcion
 
 ### Dashboard
 Dados do mês atual:
-- Total de vendas, lucro/prejuízo e despesas
+- Total de vendas, compras, lucro/prejuízo, despesas e saldo do mês
 - Últimas 5 vendas
 - Gráficos de apoio (ex.: vendas x despesas, vendas por forma de pagamento)
 
+### Compras do período
+O banco registra uma compra ao cadastrar um produto ou aumentar o estoque (tabela `compras`, gatilho em `produtos`); vendas e cancelamentos não contam. Reduzir o estoque à mão ou excluir o produto desfaz apenas o que foi lançado no mês atual. O total soma também o custo dos itens manuais vendidos. O total aparece no dashboard e no relatório completo, que também lista as compras do período (tela e PDF); ignora os filtros de venda e **não entra no lucro**, que já desconta o custo do que foi vendido.
+
 ### Produtos
-Nome, número de série (opcional), foto (opcional), descrição (opcional), categoria (opcional), preço de compra, preço de venda e quantidade em estoque (mínimo 1 no cadastro).
+Nome, número de série (opcional), foto (opcional), descrição (opcional), categoria (opcional), preço de compra, preço de venda, quantidade em estoque (mínimo 1 no cadastro) e data da compra (padrão: hoje; não pode ser futura). Na edição, a data vale para as unidades acrescentadas ou, sem acréscimo, corrige a última compra.
 
 ### Categorias
 Nome e descrição.
@@ -157,6 +160,7 @@ Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 
 - Arredonde `valorTaxa` para o centavo mais próximo.
 - O desconto não pode ser maior que o subtotal.
 - **Lucro/prejuízo do período** = soma do lucro das vendas − soma das despesas.
+- **Saldo do período** (caixa) = total de vendas − compras − despesas − taxas não repassadas. Aparece no dashboard e no relatório completo, ao lado do lucro, que não muda. Some quando há filtro de categoria ou forma de pagamento.
 
 ### Estoque e histórico
 - Item do catálogo baixa o estoque e não pode exceder a quantidade disponível, somando os itens repetidos do mesmo produto na venda. Item manual não altera o estoque.

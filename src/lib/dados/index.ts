@@ -2,7 +2,7 @@
 import { alterarSenhaFuncionarioAcao, cadastrarEmpresaAcao, cadastrarPessoaAcao, trocarSenhaInicialAcao } from "@/lib/servidor/acoes";
 import { supabase, supabaseSemSessao } from "@/lib/supabase/navegador";
 import type { CadastroForm, NovaPessoaForm, RedefinirSenhaForm } from "@/lib/validacoes";
-import type { Categoria, Despesa, Empresa, NovaVenda, Produto, Usuario, Venda } from "@/types";
+import type { Categoria, Compra, Despesa, Empresa, NovaVenda, Produto, Usuario, Venda } from "@/types";
 import { ErroDados, traduzirErro } from "./erros";
 
 export { mensagemDeErro } from "./erros";
@@ -217,6 +217,7 @@ interface LinhaProduto {
   categoria_id: string | null;
   preco_venda_centavos: number;
   quantidade: number;
+  data_compra: string;
 }
 
 export async function listarProdutos(): Promise<Produto[]> {
@@ -225,7 +226,7 @@ export async function listarProdutos(): Promise<Produto[]> {
       supabase()
         .from("produtos")
         .select(
-          "id, nome, numero_serie, foto_caminho, descricao, categoria_id, preco_venda_centavos, quantidade",
+          "id, nome, numero_serie, foto_caminho, descricao, categoria_id, preco_venda_centavos, quantidade, data_compra",
         )
         .order("criado_em", { ascending: false })
         .order("id")
@@ -248,6 +249,7 @@ export async function listarProdutos(): Promise<Produto[]> {
     precoCompraCentavos: custo.get(p.id) ?? null,
     precoVendaCentavos: p.preco_venda_centavos,
     quantidade: p.quantidade,
+    dataCompra: p.data_compra,
   }));
 }
 
@@ -267,6 +269,7 @@ export async function salvarProduto(d: Omit<Produto, "id">, id?: string) {
     preco_compra_centavos: d.precoCompraCentavos,
     preco_venda_centavos: d.precoVendaCentavos,
     quantidade: d.quantidade,
+    data_compra: d.dataCompra,
   };
   if (id) await alterar(supabase().from("produtos").update(linha).eq("id", id).select("id"));
   else await executar(supabase().from("produtos").insert(linha));
@@ -279,6 +282,37 @@ export async function excluirProduto(id: string) {
   );
   await alterar(supabase().from("produtos").delete().eq("id", id).select("id"));
   await apagarImagem(foto_caminho);
+}
+
+// -------------------------------------------------------------------- Compras
+
+/** Registradas pelo banco no cadastro e na reposição de estoque. Vazio para funcionários. */
+export async function listarCompras(): Promise<Compra[]> {
+  interface LinhaCompra {
+    id: string;
+    data: string;
+    nome: string;
+    quantidade: number;
+    custo_unitario_centavos: number;
+    produtos: { nome: string } | null;
+  }
+  const linhas = await todas<LinhaCompra>(
+    (de, ate) =>
+      supabase()
+        .from("compras")
+        .select("id, data, nome, quantidade, custo_unitario_centavos, produtos (nome)")
+        .order("id")
+        .range(de, ate) as unknown as PromiseLike<Resposta<LinhaCompra[]>>,
+  );
+  return linhas.map((c) => ({
+    id: c.id,
+    data: c.data,
+    // O nome atual do produto; o guardado vale se ele foi excluído.
+    nome: c.produtos?.nome ?? c.nome,
+    quantidade: c.quantidade,
+    custoUnitarioCentavos: c.custo_unitario_centavos,
+    valorCentavos: c.quantidade * c.custo_unitario_centavos,
+  }));
 }
 
 // ------------------------------------------------------------------- Despesas

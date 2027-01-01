@@ -85,6 +85,9 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
           ["Total de vendas", moedaPdf(r.totalVendas)],
         ] as [string, string][])
       : []),
+    ...(tipo === "completo"
+      ? ([["Total de compras", moedaPdf(r.totalCompras)]] as [string, string][])
+      : []),
     ...(comDespesas ? ([["Total de despesas", moedaPdf(r.totalDespesas)]] as [string, string][]) : []),
     ...((comVendas
       ? mostrarLucro
@@ -97,9 +100,15 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
         : []
       : [["Quantidade de despesas", String(r.despesas.length)]]) as [string, string][]),
   ];
-  const caixa = (largura - 4 * (indicadores.length - 1)) / indicadores.length;
+  if (tipo === "completo" && mostrarLucro && r.saldo !== null) {
+    indicadores.push(["Saldo do período", moedaPdf(r.saldo)]);
+  }
+  // O relatório completo tem indicadores demais para uma linha só.
+  const porLinha = tipo === "completo" ? 3 : indicadores.length;
+  const caixa = (largura - 4 * (porLinha - 1)) / porLinha;
   indicadores.forEach(([rotulo, valor], i) => {
-    const x = MARGEM + i * (caixa + 4);
+    if (i && i % porLinha === 0) y += 21;
+    const x = MARGEM + (i % porLinha) * (caixa + 4);
     doc.setFillColor(...CORES.fundo).roundedRect(x, y, caixa, 17, 2, 2, "F");
     doc
       .setFont("helvetica", "normal")
@@ -208,6 +217,32 @@ export async function montarRelatorioPdf(opcoes: OpcoesRelatorio) {
         doc.text("Vendas canceladas não entram nos totais.", MARGEM, y - 6);
         y += 4;
       }
+    }
+  }
+  if (tipo === "completo") {
+    titulo("Compras do período", !r.compras.length);
+    if (r.compras.length) {
+      tabela(
+        ["Data", "Produto", "Origem", "Qtd.", "Custo unitário", "Total"],
+        r.compras.map((c) => [
+          formatarData(c.data),
+          limparTexto(c.nome),
+          c.manual ? "Item manual" : "Estoque",
+          String(c.quantidade),
+          moedaPdf(c.custoUnitarioCentavos),
+          moedaPdf(c.valorCentavos),
+        ]),
+        [3, 4, 5],
+        {
+          columnStyles: {
+            0: { cellWidth: 20 },
+            2: { cellWidth: 24 },
+            3: { cellWidth: 14 },
+            4: { cellWidth: 28 },
+            5: { cellWidth: 28 },
+          },
+        },
+      );
     }
   }
   if (comDespesas) {

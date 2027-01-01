@@ -46,3 +46,31 @@ it("agrupa por dia, semana e mês", () => {
   expect(rotulos("2026-12-01", "2026-12-31")).toEqual(["01–07/12", "08–14/12", "15–21/12", "22–28/12", "29–31/12"]);
   expect(rotulos("2026-01-15", "2026-12-31")).toHaveLength(12);
 });
+
+it("soma as compras do período e os itens manuais, sem mexer no lucro", () => {
+  const compras = [
+    { id: "a", data: periodo.inicio, nome: "C", quantidade: 1, custoUnitarioCentavos: 5000, valorCentavos: 5000 },
+    { id: "b", data: "2020-01-01", nome: "C", quantidade: 1, custoUnitarioCentavos: 999, valorCentavos: 999 },
+  ];
+  const manuais = banco.vendas
+    .filter((v) => v.status === "concluida" && v.data >= periodo.inicio && v.data <= periodo.fim)
+    .flatMap((v) => v.itens)
+    .filter((i) => i.origem === "manual")
+    .reduce((t, i) => t + (i.precoCompraCentavos ?? 0) * i.quantidade, 0);
+  const r = montarRelatorio({ ...base, compras, formaPagamento: "pix" });
+  expect(r.totalCompras).toBe(5000 + manuais);
+  expect(r.compras.reduce((t, c) => t + c.valorCentavos, 0)).toBe(r.totalCompras);
+  expect(r.lucroVendas).toBe(montarRelatorio({ ...base, formaPagamento: "pix" }).lucroVendas);
+});
+
+it("o saldo desconta compras, despesas e a taxa uma única vez; some com filtro", () => {
+  const compras = [{ id: "a", data: periodo.inicio, nome: "C", quantidade: 1, custoUnitarioCentavos: 5000, valorCentavos: 5000 }];
+  const r = montarRelatorio({ ...base, compras });
+  const taxas = r.linhas
+    .filter((l) => l.venda.status === "concluida")
+    .reduce((t, l) => t + l.valores.taxa, 0);
+  expect(taxas).toBeGreaterThan(0);
+  expect(r.totalTaxas).toBe(taxas);
+  expect(r.saldo).toBe(r.totalVendas - r.totalCompras - r.totalDespesas - taxas);
+  expect(montarRelatorio({ ...base, compras, formaPagamento: "pix" }).saldo).toBeNull();
+});

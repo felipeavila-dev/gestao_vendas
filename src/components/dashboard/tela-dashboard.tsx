@@ -13,16 +13,20 @@ import { ListaVendas } from "@/components/vendas/lista-vendas";
 import { useConsulta } from "@/hooks/use-consulta";
 import { montarRelatorio } from "@/lib/calculos/relatorio";
 import { calcularVenda } from "@/lib/calculos/venda";
-import { listarDespesas, listarVendas } from "@/lib/dados";
+import { listarCompras, listarDespesas, listarVendas } from "@/lib/dados";
 import { mesAtual } from "@/lib/datas";
 import { formatarMoeda } from "@/lib/formatos";
 
 const consultar = async () => {
-  const [vendas, despesas] = await Promise.all([listarVendas(), listarDespesas()]);
+  const [vendas, despesas, compras] = await Promise.all([
+    listarVendas(),
+    listarDespesas(),
+    listarCompras(),
+  ]);
   const periodo = mesAtual();
   return {
     mes: format(parseISO(periodo.inicio), "MMMM 'de' yyyy", { locale: ptBR }),
-    resumo: montarRelatorio({ vendas, despesas, periodo }),
+    resumo: montarRelatorio({ vendas, despesas, compras, periodo }),
     ultimas: vendas.slice(0, 5).map((venda) => ({ venda, valores: calcularVenda(venda) })),
   };
 };
@@ -35,12 +39,15 @@ export function TelaDashboard() {
   return (
     <>
       <CabecalhoPagina titulo="Início" descricao={`Resumo de ${mes}`} />
-      <div className="grid gap-3 sm:grid-cols-3 md:gap-4">
+      <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
         <Indicador
           rotulo="Total de vendas"
           detalhe={`${resumo.quantidadeVendas} ${resumo.quantidadeVendas === 1 ? "venda" : "vendas"}`}
         >
           {formatarMoeda(resumo.totalVendas)}
+        </Indicador>
+        <Indicador rotulo="Compras" detalhe="Estoque e itens manuais">
+          {formatarMoeda(resumo.totalCompras)}
         </Indicador>
         <Indicador rotulo="Despesas" detalhe={`${resumo.despesas.length} no mês`}>
           {formatarMoeda(resumo.totalDespesas)}
@@ -51,6 +58,11 @@ export function TelaDashboard() {
         >
           <ValorLucro centavos={resumo.resultado} />
         </Indicador>
+        {resumo.saldo !== null && (
+          <Indicador rotulo="Saldo do mês" detalhe="Vendas menos compras, despesas e taxas">
+            <ValorLucro centavos={resumo.saldo} />
+          </Indicador>
+        )}
       </div>
       <div className="mt-4 empty:hidden">
         <AvisoCustoPendente quantidade={resumo.custosPendentes} />

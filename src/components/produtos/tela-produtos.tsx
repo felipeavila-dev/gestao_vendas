@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Package, Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { AcoesItem } from "@/components/comum/acoes-item";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useConsulta } from "@/hooks/use-consulta";
 import { excluirProduto, listarCategorias, listarProdutos, salvarProduto } from "@/lib/dados";
+import { hoje } from "@/lib/datas";
 import { formatarMoeda, normalizar } from "@/lib/formatos";
 import { produtoEdicaoSchema, produtoSchema, type ProdutoForm } from "@/lib/validacoes";
 import type { Categoria, Produto } from "@/types";
@@ -178,7 +179,7 @@ function FormularioProduto({
   categorias: Categoria[];
   aoFechar: () => void;
 }) {
-  const { register, control, handleSubmit, formState } = useForm<ProdutoForm>({
+  const { register, control, handleSubmit, setValue, formState } = useForm<ProdutoForm>({
     resolver: zodResolver(produto ? produtoEdicaoSchema : produtoSchema),
     defaultValues: {
       nome: produto?.nome ?? "",
@@ -189,9 +190,12 @@ function FormularioProduto({
       precoCompraCentavos: produto?.precoCompraCentavos ?? undefined,
       precoVendaCentavos: produto?.precoVendaCentavos,
       quantidade: produto?.quantidade ?? 1,
+      dataCompra: produto?.dataCompra ?? hoje(),
     },
   });
   const { errors, isSubmitting } = formState;
+  // Depois que a pessoa escolhe a data, o estoque não a altera mais.
+  const dataEscolhida = useRef(false);
 
   const enviar = (d: ProdutoForm) =>
     salvarComAviso(
@@ -259,11 +263,35 @@ function FormularioProduto({
             <Controller
               control={control}
               name="quantidade"
-              render={({ field }) => <InputInteiro {...a} {...field} />}
+              render={({ field }) => (
+                <InputInteiro
+                  {...a}
+                  {...field}
+                  onChange={(q) => {
+                    field.onChange(q);
+                    // Estoque novo é uma compra nova: sugere hoje, sem desfazer a data digitada.
+                    if (produto && !dataEscolhida.current) {
+                      const entrada = (q ?? 0) > produto.quantidade;
+                      setValue("dataCompra", entrada ? hoje() : (produto.dataCompra ?? hoje()));
+                    }
+                  }}
+                />
+              )}
             />
           )}
         </Campo>
       </div>
+      <Campo
+        rotulo="Data da compra"
+        erro={errors.dataCompra?.message}
+        ajuda={
+          produto
+            ? "Ao aumentar o estoque, é a data das unidades novas. Sem aumentar, corrige a última compra."
+            : "Define em qual mês a compra aparece."
+        }
+      >
+        {(a) => <Input {...a} type="date" {...register("dataCompra", { onChange: () => (dataEscolhida.current = true) })} />}
+      </Campo>
       <RodapeFormulario enviando={isSubmitting} aoFechar={aoFechar} />
     </form>
   );

@@ -24,22 +24,25 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListaVendas } from "@/components/vendas/lista-vendas";
 import { useConsulta } from "@/hooks/use-consulta";
 import { montarRelatorio } from "@/lib/calculos/relatorio";
-import { listarCategorias, listarDespesas, listarVendas } from "@/lib/dados";
+import { listarCategorias, listarCompras, listarDespesas, listarVendas } from "@/lib/dados";
+import { cn } from "@/lib/utils";
 import { hoje, periodoPredefinido, type Periodo, type TipoPeriodo } from "@/lib/datas";
 import { FORMAS_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/formatos";
 import type { TipoRelatorio } from "@/lib/pdf/relatorio";
 import type { FormaPagamento } from "@/types";
 import { BotaoPdf } from "./botao-pdf";
+import { ListaCompras } from "./lista-compras";
 
 const TODAS = "todas";
 
 const consultar = async () => {
-  const [vendas, despesas, categorias] = await Promise.all([
+  const [vendas, despesas, compras, categorias] = await Promise.all([
     listarVendas(),
     listarDespesas(),
+    listarCompras(),
     listarCategorias(),
   ]);
-  return { vendas, despesas, categorias, dia: hoje() };
+  return { vendas, despesas, compras, categorias, dia: hoje() };
 };
 
 export function TelaRelatorios() {
@@ -230,16 +233,24 @@ export function TelaRelatorios() {
           {tipo === "completo" && r.filtroDeVendaAtivo && (
             <Aviso>
               Os filtros de categoria e pagamento valem só para as vendas. O lucro abaixo é o das vendas
-              filtradas, sem descontar as despesas.
+              filtradas, sem descontar as despesas, e o saldo do período não é exibido.
             </Aviso>
           )}
           {administrador && mostraVendas && <AvisoCustoPendente quantidade={r.custosPendentes} />}
-          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-3 min-[400px]:grid-cols-2",
+              tipo === "completo" ? "lg:grid-cols-3" : "lg:grid-cols-4",
+            )}
+          >
             {mostraVendas && (
               <>
                 <Indicador rotulo="Quantidade de vendas">{r.quantidadeVendas}</Indicador>
                 <Indicador rotulo="Total de vendas">{formatarMoeda(r.totalVendas)}</Indicador>
               </>
+            )}
+            {tipo === "completo" && (
+              <Indicador rotulo="Total de compras">{formatarMoeda(r.totalCompras)}</Indicador>
             )}
             {mostraDespesas && (
               <Indicador rotulo="Total de despesas">{formatarMoeda(r.totalDespesas)}</Indicador>
@@ -262,6 +273,11 @@ export function TelaRelatorios() {
                 <ValorLucro centavos={r.resultado} />
               </Indicador>
             )}
+            {tipo === "completo" && r.saldo !== null && (
+              <Indicador rotulo="Saldo do período" detalhe="Vendas menos compras, despesas e taxas">
+                <ValorLucro centavos={r.saldo} />
+              </Indicador>
+            )}
           </div>
           <div className="grid gap-4 lg:grid-cols-5">
             <GraficoPeriodo
@@ -279,6 +295,16 @@ export function TelaRelatorios() {
                 <ListaVendas linhas={r.linhas} />
               ) : (
                 <EstadoVazio icone={SearchX} titulo="Nenhuma venda com estes filtros" />
+              )}
+            </section>
+          )}
+          {tipo === "completo" && (
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Compras do período</h2>
+              {r.compras.length ? (
+                <ListaCompras compras={r.compras} />
+              ) : (
+                <EstadoVazio icone={SearchX} titulo="Nenhuma compra neste período" />
               )}
             </section>
           )}
