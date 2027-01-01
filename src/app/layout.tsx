@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 
 import { LinkDoEmail } from "@/components/auth/link-do-email";
+import { AreaVisivel } from "@/components/layout/area-visivel";
 import { ProvedorTema } from "@/components/layout/provedor-tema";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ProvedorTema>
           {children}
           <LinkDoEmail />
+          <AreaVisivel />
           <Toaster position="top-center" />
         </ProvedorTema>
       </body>
