@@ -61,7 +61,9 @@ async function urlsDasImagens(caminhos: (string | null)[]) {
 async function enviarImagem(dataUrl: string, prefixo: string) {
   const empresaId = await exigir<string | null>(supabase().rpc("empresa_atual"));
   const arquivo = await (await fetch(dataUrl)).blob();
-  const caminho = `${empresaId}/${prefixo}-${crypto.randomUUID()}.${arquivo.type.split("/")[1]}`;
+  // randomUUID não existe em http:// fora do localhost (acesso pelo celular na rede local).
+  const aleatorio = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const caminho = `${empresaId}/${prefixo}-${aleatorio}.${arquivo.type.split("/")[1]}`;
   const { error } = await imagens().upload(caminho, arquivo, { contentType: arquivo.type });
   if (error) throw new ErroDados("Não foi possível enviar a imagem.");
   return caminho;

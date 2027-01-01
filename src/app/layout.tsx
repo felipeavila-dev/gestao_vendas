@@ -23,7 +23,8 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${geistSans.variable} antialiased`} suppressHydrationWarning>
-      <body className="min-h-dvh">
+      {/* Extensões do navegador acrescentam atributos ao body antes de o React carregar. */}
+      <body className="min-h-dvh" suppressHydrationWarning>
         <ProvedorTema>
           {children}
           <LinkDoEmail />
