@@ -17,6 +17,8 @@ export interface Usuario {
   email: string;
   perfil: PerfilUsuario;
   ativo: boolean;
+  /** Ainda não passou pela tela de primeiro acesso. */
+  senha_provisoria?: boolean;
 }
 
 export interface Categoria {

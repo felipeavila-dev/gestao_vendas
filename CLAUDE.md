@@ -9,7 +9,7 @@ Sistema web para pequenas empresas gerenciarem compra e venda de produtos, estoq
    - [x] Estrutura, segurança e funções de venda em `supabase/migrations/`
    - [x] Projeto criado no Supabase (`gestao_vendas_app`) e estrutura inicial aplicada
    - [x] Perfis de acesso e tela de equipe, com dados de teste
-   - [ ] Login, cadastro, convite da equipe e recuperação de senha com o Supabase Auth (implementados; falta testar com contas reais)
+   - [ ] Login, cadastro, cadastro da equipe e recuperação de senha com o Supabase Auth (implementados; falta testar com contas reais)
    - [ ] `lib/dados/` e imagens usando o Supabase (implementados; falta testar com contas reais)
 
 Atualize esta lista a cada passo.
@@ -81,7 +81,7 @@ A mensagem após o envio é a mesma, exista ou não uma conta com aquele e-mail.
 - As regras valem no banco (políticas e funções). Esconder um botão na tela não é proteção.
 
 ### Equipe (só administrador)
-Nome, e-mail e perfil. A pessoa recebe um convite por e-mail para criar a senha. Quem sai é desativado, nunca excluído, para manter o histórico. Ninguém muda o próprio perfil nem desativa o próprio acesso. O administrador vê o vendedor de cada venda.
+Nome, e-mail e perfil. Não há convite: o administrador cadastra a pessoa e define a senha inicial. No primeiro acesso, ela pode trocá-la ou mantê-la. Depois disso, **funcionário não redefine a senha esquecida nem a troca**: só o administrador, em Equipe (gatilho em `auth.users`). Administradores seguem usando "Esqueci minha senha". Quem sai é desativado, nunca excluído, para manter o histórico. Ninguém muda o próprio perfil nem desativa o próprio acesso. O administrador vê o vendedor de cada venda.
 
 ### Cadastro da empresa
 O CNPJ é único: não pode haver duas empresas com o mesmo.
@@ -192,7 +192,7 @@ Exemplo: compra R$ 2.000, venda R$ 2.600, desconto R$ 100, crédito com taxa de 
 - Valide os dados com Zod também no servidor.
 - Mudanças de esquema são feitas por migrations versionadas.
 - A migration inicial **já foi aplicada** no projeto. Nunca a altere: crie outra e aplique com `npx supabase db push --linked` (use `--dry-run` antes). `supabase/estrutura.test.ts` aplica todas em um PostgreSQL em memória e testa isolamento, vendas e cancelamento.
-- O convite é feito no servidor, com a chave secreta, depois de conferir que quem convida é administrador; só então a pessoa entra em `usuarios`. Nunca use empresa ou perfil vindos de `user_metadata`, que o próprio usuário altera.
+- O cadastro de pessoas da equipe é feito no servidor, com a chave secreta, depois de conferir que quem cadastra é administrador; só então a pessoa entra em `usuarios`. Nunca use empresa ou perfil vindos de `user_metadata`, que o próprio usuário altera.
 - Vendas só são gravadas por `registrar_venda` e `cancelar_venda`. O usuário não tem permissão de alterar as tabelas diretamente.
 - A empresa é criada por um gatilho no cadastro do usuário, a partir de `nome_empresa`, `cnpj` e `responsavel` enviados no `signUp`.
 - Imagens ficam no bucket privado `imagens`, em `{empresa_id}/arquivo`.

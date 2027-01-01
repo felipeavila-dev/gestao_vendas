@@ -4,21 +4,27 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { CamposNovaSenha } from "@/components/auth/campos-senha";
 import { Campo, CampoImagem } from "@/components/comum/campos";
+import { Carregando, EstadoErro } from "@/components/comum/pagina";
 import { paginaInicial } from "@/components/layout/sessao";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useConsulta } from "@/hooks/use-consulta";
 import {
   cadastrarEmpresa,
+  concluirPrimeiroAcesso,
   entrar,
   enviarRecuperacaoSenha,
   mensagemDeErro,
+  obterUsuarioAtual,
   redefinirSenha,
+  trocarSenhaInicial,
 } from "@/lib/dados";
 import { formatarCnpj } from "@/lib/formatos";
 import {
@@ -203,29 +209,6 @@ export function FormularioCadastro() {
   );
 }
 
-function CamposNovaSenha({
-  erroSenha,
-  erroConfirmacao,
-  senha,
-  confirmacao,
-}: {
-  erroSenha?: string;
-  erroConfirmacao?: string;
-  senha: React.ComponentProps<"input">;
-  confirmacao: React.ComponentProps<"input">;
-}) {
-  return (
-    <>
-      <Campo rotulo="Senha" erro={erroSenha} ajuda="Use pelo menos 8 caracteres">
-        {(a) => <Input {...a} type="password" autoComplete="new-password" {...senha} />}
-      </Campo>
-      <Campo rotulo="Confirmação de senha" erro={erroConfirmacao}>
-        {(a) => <Input {...a} type="password" autoComplete="new-password" {...confirmacao} />}
-      </Campo>
-    </>
-  );
-}
-
 export function FormularioRecuperarSenha() {
   const [enviadoPara, setEnviadoPara] = useState<string>();
   const { register, handleSubmit, formState } = useForm<RecuperarSenhaForm>({
@@ -248,7 +231,7 @@ export function FormularioRecuperarSenha() {
   }
 
   return (
-    <CartaoAcesso titulo="Recuperar senha" descricao="Enviaremos um link para você criar uma nova senha.">
+    <CartaoAcesso titulo="Recuperar senha" descricao="Enviaremos um link para você criar uma nova senha. Funcionários: peçam a nova senha ao administrador.">
       <form
         method="post"
         noValidate
@@ -307,6 +290,77 @@ export function FormularioRedefinirSenha() {
         />
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? "Salvando…" : "Salvar nova senha"}
+        </Button>
+      </form>
+    </CartaoAcesso>
+  );
+}
+
+export function FormularioPrimeiroAcesso() {
+  const router = useRouter();
+  const { dados: usuario, erro, tentarNovamente } = useConsulta(obterUsuarioAtual);
+  const { register, handleSubmit, formState } = useForm<RedefinirSenhaForm>({
+    resolver: zodResolver(redefinirSenhaSchema),
+    defaultValues: { senha: "", confirmacao: "" },
+  });
+  const { errors, isSubmitting } = formState;
+  const [mantendo, setMantendo] = useState(false);
+
+  // Quem já concluiu (ou acabou de concluir) segue para o sistema.
+  const destino =
+    usuario === null ? "/login" : usuario && !usuario.senha_provisoria ? paginaInicial(usuario.perfil) : null;
+  useEffect(() => {
+    if (destino) router.replace(destino);
+  }, [destino, router]);
+
+  if (erro) return <EstadoErro tentarNovamente={tentarNovamente} />;
+  if (!usuario || destino) return <Carregando />;
+
+  async function manter() {
+    setMantendo(true);
+    try {
+      await concluirPrimeiroAcesso();
+    } catch (erro) {
+      toast.error(mensagemDeErro(erro));
+      setMantendo(false);
+    }
+  }
+
+  return (
+    <CartaoAcesso
+      titulo="Primeiro acesso"
+      descricao="Sua senha foi definida pelo administrador. Se quiser, crie uma só sua."
+    >
+      <form
+        method="post"
+        noValidate
+        className="space-y-4"
+        onSubmit={handleSubmit(async (d) => {
+          try {
+            await trocarSenhaInicial(d);
+            toast.success("Senha alterada");
+          } catch (erro) {
+            toast.error(mensagemDeErro(erro));
+          }
+        })}
+      >
+        <CamposNovaSenha
+          erroSenha={errors.senha?.message}
+          erroConfirmacao={errors.confirmacao?.message}
+          senha={register("senha")}
+          confirmacao={register("confirmacao")}
+        />
+        <Button type="submit" className="w-full" disabled={isSubmitting || mantendo}>
+          {isSubmitting ? "Salvando…" : "Salvar nova senha"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          disabled={isSubmitting || mantendo}
+          onClick={manter}
+        >
+          Manter a senha atual
         </Button>
       </form>
     </CartaoAcesso>

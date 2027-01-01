@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/lib/supabase/navegador";
 
-/** Conclui o acesso vindo dos links de confirmação, convite e recuperação de senha. */
+/** Conclui o acesso vindo dos links de confirmação e recuperação de senha. */
 export function LinkDoEmail() {
   useEffect(() => {
     const dados = new URLSearchParams(window.location.hash.slice(1));
@@ -19,7 +19,7 @@ export function LinkDoEmail() {
       toast.error("Este link expirou ou já foi usado. Peça um novo.");
       return;
     }
-    const criarSenha = ["invite", "recovery"].includes(dados.get("type") ?? "");
+    const criarSenha = dados.get("type") === "recovery";
     supabase()
       .auth.setSession({ access_token: acesso, refresh_token: renovacao })
       .then(({ error }) => {

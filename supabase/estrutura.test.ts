@@ -12,7 +12,7 @@ const BASE = `
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth; create schema storage;
   grant usage on schema auth, storage to anon, authenticated, service_role;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, encrypted_password text);
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
   create table storage.buckets (id text primary key, name text, public boolean,
@@ -264,4 +264,28 @@ it("limita o desconto do funcionário a 5%, mas não o do administrador", async 
   await entrar(F);
   await falha(REGISTRAR, [venda([item(p)], { desconto_centavos: 101 })], "desconto máximo é de 5%");
   await registrar(venda([item(p)], { desconto_centavos: 100 }));
+});
+
+it("o primeiro acesso é concluído só pela própria pessoa", async () => {
+  await db.exec("reset role; update usuarios set senha_provisoria = true");
+  await entrar(F);
+  await falha("update usuarios set senha_provisoria = false", [], /permission denied/);
+  await db.query("select concluir_primeiro_acesso()");
+  await db.exec("reset role");
+  const linhas = (await db.query("select id from usuarios where not senha_provisoria")).rows;
+  expect(linhas).toEqual([{ id: F }]);
+});
+
+it("a senha do funcionário só muda com autorização do administrador", async () => {
+  const trocar = "update auth.users set encrypted_password = $1 where id = $2";
+  await falha("insert into trocas_de_senha_autorizadas (usuario_id) values ($1)", [F], /permission denied/);
+  await db.exec("reset role");
+  await falha(trocar, ["x", F], "Só o administrador");
+  await db.query(trocar, ["x", A]); // administradores trocam a própria
+
+  await db.exec("set role service_role");
+  await db.query("insert into trocas_de_senha_autorizadas (usuario_id) values ($1)", [F]);
+  await db.exec("reset role");
+  await db.query(trocar, ["y", F]);
+  await falha(trocar, ["z", F], "Só o administrador"); // a autorização vale uma vez
 });

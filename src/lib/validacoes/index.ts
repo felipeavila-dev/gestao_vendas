@@ -41,6 +41,13 @@ export const pessoaSchema = z.object({
   ativo: z.boolean(),
 });
 
+/** No cadastro, o administrador define a senha inicial. */
+export const novaPessoaSchema = pessoaSchema
+  .extend({ senha: novaSenha, confirmacao: z.string() })
+  .refine((d) => d.senha === d.confirmacao, senhasIguais);
+
+export const senhaFuncionarioSchema = redefinirSenhaSchema;
+
 export const categoriaSchema = z.object({
   nome: texto("Informe o nome"),
   descricao: texto("Informe a descrição"),
@@ -147,6 +154,7 @@ export type RecuperarSenhaForm = z.infer<typeof recuperarSenhaSchema>;
 export type RedefinirSenhaForm = z.infer<typeof redefinirSenhaSchema>;
 export type CadastroForm = z.infer<typeof cadastroSchema>;
 export type PessoaForm = z.infer<typeof pessoaSchema>;
+export type NovaPessoaForm = z.infer<typeof novaPessoaSchema>;
 export type CategoriaForm = z.infer<typeof categoriaSchema>;
 export type DespesaForm = z.infer<typeof despesaSchema>;
 export type ProdutoForm = z.infer<typeof produtoSchema>;

@@ -1,7 +1,7 @@
 // Único ponto de acesso a dados. O que cada pessoa vê é decidido pelo banco (RLS).
-import { cadastrarEmpresaAcao, convidarPessoaAcao } from "@/lib/servidor/acoes";
+import { alterarSenhaFuncionarioAcao, cadastrarEmpresaAcao, cadastrarPessoaAcao, trocarSenhaInicialAcao } from "@/lib/servidor/acoes";
 import { supabase, supabaseSemSessao } from "@/lib/supabase/navegador";
-import type { CadastroForm, PessoaForm } from "@/lib/validacoes";
+import type { CadastroForm, NovaPessoaForm, RedefinirSenhaForm } from "@/lib/validacoes";
 import type { Categoria, Despesa, Empresa, NovaVenda, Produto, Usuario, Venda } from "@/types";
 import { ErroDados, traduzirErro } from "./erros";
 
@@ -111,7 +111,7 @@ export async function obterUsuarioAtual(): Promise<Usuario | null> {
   return exigir<Usuario | null>(
     supabase()
       .from("usuarios")
-      .select("id, nome, email, perfil, ativo")
+      .select("id, nome, email, perfil, ativo, senha_provisoria")
       .eq("id", data.session.user.id)
       .maybeSingle(),
   ) as Promise<Usuario | null>;
@@ -139,11 +139,28 @@ export async function enviarRecuperacaoSenha(email: string) {
   if (error) throw traduzirErro(error);
 }
 
+/** Encerra o primeiro acesso, com ou sem troca de senha. */
+export const concluirPrimeiroAcesso = () => executar(supabase().rpc("concluir_primeiro_acesso"));
+
+export async function trocarSenhaInicial(formulario: RedefinirSenhaForm) {
+  const email = (await obterUsuarioAtual())?.email;
+  const { erro } = await trocarSenhaInicialAcao(formulario);
+  if (erro) throw new ErroDados(erro);
+  // A troca pode encerrar a sessão; entra de novo com a senha nova.
+  if (email) await entrar(email, formulario.senha);
+  await concluirPrimeiroAcesso();
+}
+
 export async function redefinirSenha(senha: string) {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new ErroDados("O link expirou. Peça um novo em “Esqueci minha senha”.");
+  if ((await obterUsuarioAtual())?.perfil === "funcionario") {
+    await sair();
+    throw new ErroDados("Peça a nova senha ao administrador da sua empresa.");
+  }
   const { error } = await supabase().auth.updateUser({ password: senha });
   if (error) throw traduzirErro(error);
+  await concluirPrimeiroAcesso();
   await sair();
 }
 
@@ -156,10 +173,15 @@ export async function listarUsuarios() {
   return usuarios.sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-export async function cadastrarUsuario(pessoa: PessoaForm) {
-  const { erro } = await convidarPessoaAcao(pessoa);
+export async function cadastrarUsuario(pessoa: NovaPessoaForm) {
+  const { erro } = await cadastrarPessoaAcao(pessoa);
   if (erro) throw new ErroDados(erro);
   avisar();
+}
+
+export async function alterarSenhaFuncionario(id: string, formulario: RedefinirSenhaForm) {
+  const { erro } = await alterarSenhaFuncionarioAcao(id, formulario);
+  if (erro) throw new ErroDados(erro);
 }
 
 export const alterarUsuario = (id: string, d: Pick<Usuario, "nome" | "perfil" | "ativo">) =>

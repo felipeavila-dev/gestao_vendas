@@ -29,7 +29,11 @@ export function ProvedorSessao({ children }: { children: React.ReactNode }) {
   const { dados: usuario, erro, tentarNovamente } = useConsulta(obterUsuarioAtual);
   const caminho = usePathname();
   const router = useRouter();
-  const destino = usuario && !podeAcessar(usuario.perfil, caminho) ? paginaInicial(usuario.perfil) : undefined;
+  const destino = usuario?.senha_provisoria
+    ? "/primeiro-acesso"
+    : usuario && !podeAcessar(usuario.perfil, caminho)
+      ? paginaInicial(usuario.perfil)
+      : undefined;
 
   useEffect(() => {
     if (destino) router.replace(destino);

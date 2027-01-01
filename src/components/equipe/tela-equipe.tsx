@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus } from "lucide-react";
+import { KeyRound, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 
+import { CamposNovaSenha } from "@/components/auth/campos-senha";
 import { Campo } from "@/components/comum/campos";
 import { DialogoFormulario, RodapeFormulario, salvarComAviso } from "@/components/comum/dialogo-formulario";
 import { Listagem } from "@/components/comum/listagem";
@@ -17,9 +18,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useConsulta } from "@/hooks/use-consulta";
-import { alterarUsuario, cadastrarUsuario, listarUsuarios } from "@/lib/dados";
+import { alterarSenhaFuncionario, alterarUsuario, cadastrarUsuario, listarUsuarios } from "@/lib/dados";
 import { rotuloPerfil } from "@/lib/formatos";
-import { pessoaSchema, type PessoaForm } from "@/lib/validacoes";
+import {
+  novaPessoaSchema,
+  pessoaSchema,
+  senhaFuncionarioSchema,
+  type NovaPessoaForm,
+  type RedefinirSenhaForm,
+} from "@/lib/validacoes";
 import type { Usuario } from "@/types";
 
 const Situacao = ({ ativo }: { ativo: boolean }) => (
@@ -89,6 +96,9 @@ export function TelaEquipe() {
           propria={editando !== "nova" && editando?.id === usuario.id}
           aoFechar={fechar}
         />
+        {editando && editando !== "nova" && editando.perfil === "funcionario" && (
+          <SenhaDoFuncionario key={editando.id} id={editando.id} aoFechar={fechar} />
+        )}
       </DialogoFormulario>
     </>
   );
@@ -103,24 +113,24 @@ function FormularioPessoa({
   propria: boolean;
   aoFechar: () => void;
 }) {
-  const { register, control, handleSubmit, formState } = useForm<PessoaForm>({
-    resolver: zodResolver(pessoaSchema),
+  const { register, control, handleSubmit, formState } = useForm<NovaPessoaForm>({
+    // A senha só existe no cadastro; na edição, o schema a ignora.
+    resolver: zodResolver(pessoa ? pessoaSchema : novaPessoaSchema) as unknown as Resolver<NovaPessoaForm>,
     defaultValues: {
       nome: pessoa?.nome ?? "",
       email: pessoa?.email ?? "",
       perfil: pessoa?.perfil ?? "funcionario",
       ativo: pessoa?.ativo ?? true,
+      senha: "",
+      confirmacao: "",
     },
   });
   const { errors, isSubmitting } = formState;
 
-  const enviar = (d: PessoaForm) =>
+  const enviar = (d: NovaPessoaForm) =>
     salvarComAviso(
-      () =>
-        pessoa
-          ? alterarUsuario(pessoa.id, d)
-          : cadastrarUsuario(d),
-      pessoa ? "Pessoa atualizada" : "Convite enviado",
+      () => (pessoa ? alterarUsuario(pessoa.id, d) : cadastrarUsuario(d)),
+      pessoa ? "Pessoa atualizada" : "Pessoa cadastrada",
       aoFechar,
     );
 
@@ -135,7 +145,7 @@ function FormularioPessoa({
         ajuda={
           pessoa
             ? "O e-mail de acesso não pode ser alterado."
-            : "A pessoa receberá um convite neste e-mail para criar a senha."
+            : "Será o login da pessoa."
         }
       >
         {(a) => (
@@ -176,6 +186,19 @@ function FormularioPessoa({
           />
         )}
       </Campo>
+      {!pessoa && (
+        <>
+          <CamposNovaSenha
+            erroSenha={errors.senha?.message}
+            erroConfirmacao={errors.confirmacao?.message}
+            senha={register("senha")}
+            confirmacao={register("confirmacao")}
+          />
+          <p className="text-xs text-muted-foreground">
+            Informe esta senha à pessoa. No primeiro acesso, ela poderá trocá-la.
+          </p>
+        </>
+      )}
       {pessoa && !propria && (
         <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
           <div>
@@ -194,6 +217,42 @@ function FormularioPessoa({
         </div>
       )}
       <RodapeFormulario enviando={isSubmitting} aoFechar={aoFechar} />
+    </form>
+  );
+}
+
+function SenhaDoFuncionario({ id, aoFechar }: { id: string; aoFechar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const { register, handleSubmit, formState } = useForm<RedefinirSenhaForm>({
+    resolver: zodResolver(senhaFuncionarioSchema),
+    defaultValues: { senha: "", confirmacao: "" },
+  });
+  const { errors, isSubmitting } = formState;
+
+  if (!aberto) {
+    return (
+      <Button type="button" variant="outline" className="w-full" onClick={() => setAberto(true)}>
+        <KeyRound /> Alterar senha
+      </Button>
+    );
+  }
+  return (
+    <form
+      noValidate
+      className="space-y-4 border-t pt-4"
+      onSubmit={handleSubmit((d) =>
+        salvarComAviso(() => alterarSenhaFuncionario(id, d), "Senha alterada", aoFechar),
+      )}
+    >
+      <CamposNovaSenha
+        erroSenha={errors.senha?.message}
+        erroConfirmacao={errors.confirmacao?.message}
+        senha={register("senha")}
+        confirmacao={register("confirmacao")}
+      />
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Salvando…" : "Salvar nova senha"}
+      </Button>
     </form>
   );
 }
